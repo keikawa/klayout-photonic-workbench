@@ -12,7 +12,7 @@ from photonic_workbench.process_operations import cleanup_cell
 from photonic_workbench import BUNDLED_PDK_FILE
 from photonic_workbench.pdk import PdkDefinition, load_pdk
 from photonic_workbench.layer_conventions import DATATYPES
-from capture_inherited import shape_snapshot
+from check_geometry import shape_snapshot
 from pdk_fixture import write_technology
 
 PROCESS_FILE = BUNDLED_PDK_FILE.with_name("process.json")

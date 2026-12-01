@@ -1,66 +1,21 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><title>KLayout Photonic Workbench</title>
-<h1>KLayout Photonic Workbench 0.23.0</h1>
-<p>General Photonics PDK: 29 PCells, automatic path conversion,
-component extraction, trench-copy output, and flattening with helper removal.</p>
-<p>Use the GeneralPhotonics technology and GeneralPhotonics_PCells library.
-Commands are under Tools / KLayout Photonic Workbench.</p>
-<p>Select the Waveguide drawing tool, click a start port, move to an end port
-for an in-canvas preview, and click to connect. Mode selects Manhattan (mainly horizontal/vertical runs, with local S bends and
-endpoint transitions) or Shortest (curved length). Mode and new bend radius are visible and can be changed
-during routing. Escape cancels; a second Escape returns to
-Select. The result is an editable Path-based PCell with Undo/Redo.</p>
-<p>Matching optical ports on the same layer and of the same width are joined by
-circular arcs and straight segments, including small S bends and arbitrary endpoint
-angles. Routes are checked against their own geometry and other shapes on the same core layer.
-Follow keeps recorded connections attached after Move. Shove reroutes obstructing unprotected waveguides
-after Partial/Move is committed. Protect route protects selected waveguides. A single Undo restores the entire edit.
-This is bounded local routing, not full-chip routing or automatic crossing insertion.</p>
-<p>The original geometry and fixed-layer conventions are retained. This version
-does not migrate existing layouts that reference the old library names.
-Flattening with helper removal modifies layout geometry.</p>
-<p>Standard Save, Save As and Save All preserve port metadata from Workbench libraries.
-KFactory v3 metadata is used; KFactory 3.5 rejects symmetric ports with odd DBU widths.
-The original widths and dedicated helper layers are retained.</p>
-<p>Initial hierarchy depth is 999 so placed components are visible without expanding
-the hierarchy first. The initial library selection is GeneralPhotonics_PCells.
-Saved preferences are preserved. KLayout 0.30.7 has a native library-selection
-persistence bug: a manual choice can revert on opening another view, restarting,
-or reapplying settings.</p>
-<p>PDK waveguide_defaults in pdk.json provide common PCell width and bend radius
-(General Photonics: 0.5 um and 5 um). Route widths come from ports or drawn Paths.
-The routing bar overrides the new route radius without changing PCell defaults.
-Existing explicit dimensions are retained. New spirals also use the common defaults.</p>
-<p>Set the new waveguide radius in the routing bar. Generate Trench Copy asks for
-the trench width when run and remembers the last successful value for each PDK.
-Cancel leaves the layout and saved width unchanged.</p>
-<p>New layouts start with a 100 um view around the origin. Override Initial window size in
-the native New Layout dialog. Existing views and file loading are unchanged.
-Initial grid preferences are a 1 um edit grid, dotted axes, light dotted grid
-lines and a scale bar. Visible lines thin out on zoom-out; later user changes
-are preserved.</p>
-<p>For new native Instance placement, select a waveguide core layer first.
-Single-waveguide PCells use that layer; their slab and port layers follow the same
-waveguide family. Existing instances and scripted generation remain parameter-driven.</p>
-<p>Check lists open optical ports in blue and inconsistent junctions in red. All located results are highlighted initially. Select a row
-to focus on its ports; Highlight all restores the overview. Declared external ports are excluded; invalid junctions
-are listed once. Check again refreshes after edits. Uncheckable definitions appear as
-Not checked. It shares the Extract connectivity engine and does not modify the layout.</p>
-<p>Extract, grouped with Waveguide, Path Length and Check after the standard toolbar buttons (or Tools / KLayout Photonic Workbench / Extract)
-shows components, optical connections and diagnostics. Export Netlist JSON,
-Component list CSV, or Extraction report JSON. Errors block netlist export;
-reports remain available. Waveguide parameters retain their full precision.
-This is port-based optical extraction, not mask DRC, electrical connectivity
-extraction or a simulator-specific deck.</p>
-<p>Path Length: click two ports to highlight and measure their connected path.
-The panel shows the total and a compact Component / Ports / Length table.
-Choose a path when branches exist. A consistent centerline highlights the
-selected path through both waveguides and components. Waveguide centerline lengths and component
-reference lengths are added, including tapers, bends and access straights inside
-MMIs and couplers. Lengths are displayed to one decimal place.
-Esc clears, then exits.</p>
-<p>General Photonics includes WG_Cross, four offset ellipses on horizontal and vertical waveguides.
-Set width, ellipse semi-axes a/b, center offset, and port-to-port length. Its four ports define independent 1-2 and 3-4
-paths for connectivity extraction and length measurement.</p>
-<p>Author: Keisuke Kawahara. Workbench, the bundled General Photonics PDK, documentation
-and artwork are provided under the <a href="../LICENSE">Mozilla Public License 2.0</a>.</p></html>
+<html lang="en">
+<head><meta charset="utf-8"><title>KLayout Photonic Workbench</title></head>
+<body>
+<h1>KLayout Photonic Workbench</h1>
+<p>Design photonic integrated circuits interactively in KLayout.
+The bundled General Photonics PDK provides waveguides, couplers, ring resonators,
+and other building blocks.</p>
+<h2>Getting started</h2>
+<ol>
+<li>Create a layout with the <strong>GeneralPhotonics</strong> technology.</li>
+<li>Use <strong>Instance</strong> to place components from <strong>GeneralPhotonics_PCells</strong>.</li>
+<li>Select <strong>Waveguide</strong>, then click the start and end ports to connect them.</li>
+</ol>
+<p>Use <strong>Path Length</strong> to measure a connected path,
+<strong>Check</strong> to inspect connectivity, and <strong>Extract</strong>
+to export component lists and netlists.</p>
+<p><a href="https://github.com/keikawa/klayout-photonic-workbench">Project repository</a>
+&middot; <a href="../LICENSE">MPL-2.0</a></p>
+</body>
+</html>

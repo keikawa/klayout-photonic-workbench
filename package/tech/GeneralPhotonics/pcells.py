@@ -144,10 +144,6 @@ def register_pcells(layout, process, layers, defaults):
         add_y = center_y - y0
 
         # Snapping correction.
-        #abs_y = y0 + dy
-        #offset_y = math.ceil(abs_y * dbu) / dbu - abs_y
-        #abs_x = x0 + dx + offset_y
-        #offset_x = math.ceil(abs_x * dbu) / dbu - abs_x
 
         offset_y = ((y0 + 2 * add_y + 999) // 1000) * 1000 - (y0 + 2 * add_y)
         offset_x = ((x0 + 2 * add_x + offset_y + 999) // 1000) * 1000 - (x0 + 2 * add_x + offset_y)

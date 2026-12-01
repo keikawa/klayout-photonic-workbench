@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
-param([switch]$Check, [switch]$Packaged, [switch]$Reference)
+param([switch]$Check, [switch]$Packaged)
 $ErrorActionPreference = 'Stop'
-if ($Reference -and (-not $Check -or $Packaged)) { throw '-Reference requires -Check and cannot use -Packaged.' }
 if ($Packaged -and -not $Check) { throw '-Packaged requires -Check.' }
 $pwbRoot = $PSScriptRoot
 $pwbExe = $env:PWB_KLAYOUT_EXE
@@ -10,7 +9,7 @@ if (-not (Test-Path -LiteralPath $pwbExe -PathType Leaf)) { throw "KLayout not f
 $pwbHome = Join-Path $pwbRoot '.dev\klayout-home'
 $pwbPackage = Join-Path $pwbRoot 'package'
 if ($Check) {
-    $pwbKind = if ($Reference) { 'reference' } elseif ($Packaged) { 'packaged' } else { 'source' }
+    $pwbKind = if ($Packaged) { 'packaged' } else { 'source' }
     $pwbHome = Join-Path $pwbRoot ('.dev\checks\' + $pwbKind + '-' + [guid]::NewGuid().ToString('N'))
 }
 New-Item -ItemType Directory -Path $pwbHome -Force | Out-Null
@@ -28,16 +27,15 @@ if ($Packaged) {
         Copy-Item -LiteralPath $pwbFile.FullName -Destination $pwbTarget
     }
 }
-$pwbVariables = @('KLAYOUT_HOME','KLAYOUT_PATH','KLAYOUT_PYTHONPATH','PWB_EXPECT_PACKAGE','PWB_CHECK_REPORT','PWB_REFERENCE')
+$pwbVariables = @('KLAYOUT_HOME','KLAYOUT_PATH','KLAYOUT_PYTHONPATH','PWB_EXPECT_PACKAGE','PWB_CHECK_REPORT')
 $pwbPrevious = @{}
 foreach ($pwbName in $pwbVariables) {
     $pwbPrevious[$pwbName] = [Environment]::GetEnvironmentVariable($pwbName,'Process')
 }
 try {
-    $env:PWB_REFERENCE = if ($Reference) { '1' } else { '0' }
     $env:KLAYOUT_HOME = $pwbHome
     $env:KLAYOUT_PATH = $pwbHome
-    if (-not $Packaged -and -not $Reference) { $env:KLAYOUT_PATH += ';' + $pwbPackage }
+    if (-not $Packaged) { $env:KLAYOUT_PATH += ';' + $pwbPackage }
     # A real empty directory prevents inherited PYTHONPATH from injecting project code.
     $pwbEmpty = Join-Path $pwbHome 'empty-pythonpath'
     New-Item -ItemType Directory -Path $pwbEmpty -Force | Out-Null
@@ -61,17 +59,15 @@ try {
         if ($pwbReport.status -ne 'passed') { throw "Check failed: $($pwbReport.error). Logs: $pwbHome" }
         [xml]$pwbConfig = Get-Content -LiteralPath (Join-Path $pwbHome 'klayoutrc') -Raw
         if ($pwbConfig.config.'photonic-workbench-environment-check' -ne 'passed') { throw 'Isolated configuration did not persist.' }
-        if (-not $Reference) {
-            $pwbReadback = Join-Path $pwbRoot 'tests\check_port_readback.py'
-            $pwbReadbackArgs = '-z -e -r "' + $pwbReadback + '" -rd "report_path=' + $env:PWB_CHECK_REPORT + '"'
-            $pwbReadbackProc = Start-Process -FilePath $pwbExe -ArgumentList $pwbReadbackArgs -WorkingDirectory $pwbRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $pwbHome 'readback.stdout.log') -RedirectStandardError (Join-Path $pwbHome 'readback.stderr.log')
-            if (-not $pwbReadbackProc.WaitForExit(30000)) {
-                Stop-Process -Id $pwbReadbackProc.Id
-                throw "Port readback timed out. Logs: $pwbHome"
-            }
-            $pwbReadbackResult = Get-Content -LiteralPath (Join-Path $pwbHome 'native-port-readback.json') -Raw | ConvertFrom-Json
-            if ($pwbReadbackResult.status -ne 'passed') { throw "Port readback failed: $($pwbReadbackResult.error)" }
+        $pwbReadback = Join-Path $pwbRoot 'tests\check_port_readback.py'
+        $pwbReadbackArgs = '-z -e -r "' + $pwbReadback + '" -rd "report_path=' + $env:PWB_CHECK_REPORT + '"'
+        $pwbReadbackProc = Start-Process -FilePath $pwbExe -ArgumentList $pwbReadbackArgs -WorkingDirectory $pwbRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $pwbHome 'readback.stdout.log') -RedirectStandardError (Join-Path $pwbHome 'readback.stderr.log')
+        if (-not $pwbReadbackProc.WaitForExit(30000)) {
+            Stop-Process -Id $pwbReadbackProc.Id
+            throw "Port readback timed out. Logs: $pwbHome"
         }
+        $pwbReadbackResult = Get-Content -LiteralPath (Join-Path $pwbHome 'native-port-readback.json') -Raw | ConvertFrom-Json
+        if ($pwbReadbackResult.status -ne 'passed') { throw "Port readback failed: $($pwbReadbackResult.error)" }
         Write-Output ([pscustomobject]@{Status="PASS"; Mode=$pwbKind; Report=$env:PWB_CHECK_REPORT})
     } else {
         # Interactive application explicitly launched by the developer.

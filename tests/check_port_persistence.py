@@ -8,7 +8,7 @@ import photonic_workbench as pwb
 from photonic_workbench.ports import read_ports, PORT_PREFIX, clear_port_metadata
 from photonic_workbench.process_operations import cleanup_cell
 from photonic_workbench import save_hooks
-from capture_inherited import shape_snapshot
+from check_geometry import shape_snapshot
 
 
 def port_values(cell):

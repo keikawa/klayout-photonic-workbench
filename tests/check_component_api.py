@@ -5,7 +5,7 @@ import math
 import pya
 from photonic_workbench.ports import add_port
 from photonic_workbench.component_records import add_component_record, component_domains
-from capture_inherited import shape_snapshot
+from check_geometry import shape_snapshot
 
 
 def check_component_api():

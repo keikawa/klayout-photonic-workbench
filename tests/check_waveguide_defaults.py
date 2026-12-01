@@ -6,7 +6,7 @@ import pya
 from photonic_workbench import BUNDLED_PDK_FILE, runtime
 from photonic_workbench.pdk import load_pdk
 from pdk_fixture import write_technology
-from capture_inherited import shape_snapshot
+from check_geometry import shape_snapshot
 
 
 def check_waveguide_defaults(output_dir):
