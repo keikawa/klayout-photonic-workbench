@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 import pya
 from photonic_workbench import BUNDLED_PDK_FILE, runtime
 from photonic_workbench.pdk import load_pdk
-from photonic_workbench.technology import layer_display_xml
+from photonic_workbench.technology import layer_display_xml, prepare_technology
 from pdk_fixture import write_technology
 
 
@@ -19,9 +19,12 @@ def check_technology(output_dir):
     tech.load(str(lyt))
     tech.dbu = 0.005
     before = set(pya.Library.library_names())
-    for conflict in ("dbu", "writer"):
-        if conflict == "writer":
-            tech.load(str(lyt))
+    for conflict in ("dbu", "writer", "resolved_writer"):
+        if conflict in ('writer', 'resolved_writer'):
+            if conflict == 'resolved_writer':
+                tech.assign(prepare_technology(definition))
+            else:
+                tech.load(str(lyt))
             options = tech.save_layout_options
             options.gds2_max_vertex_count = 4000
             tech.save_layout_options = options
@@ -34,6 +37,17 @@ def check_technology(output_dir):
             raise AssertionError("Conflicting Technology accepted: " + conflict)
         assert tech.to_xml() == xml
         assert set(pya.Library.library_names()) == before
+    pya.Technology.remove_technology(definition.technology)
+    # Re-register a Technology restored from our own resolved display configuration.
+    restored = pya.Technology.create_technology(definition.technology)
+    restored.assign(prepare_technology(definition))
+    registered = runtime.register_pdk(definition)
+    assert registered.definition == definition
+    assert definition.component_library in pya.Library.library_names()
+    registered.stop()
+    runtime._runtimes.pop(definition.key)
+    for library in (registered.pcell_library, registered.router.library):
+        library.delete()
     pya.Technology.remove_technology(definition.technology)
     # Existing names in .lyp are resolved by process roles, not their display labels.
     style = folder / "GeneralPhotonics.lyp"

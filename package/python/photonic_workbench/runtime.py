@@ -66,13 +66,13 @@ def register_pdk(definition, *, accept_unassigned=False):
     for name in (definition.component_library, definition.routing_library):
         if name in pya.Library.library_names():
             raise ValueError("Library name already registered: " + name)
-    # Auto-discovered .lyt files must agree with the PDK, including I/O options.
+    # Accept the source Technology and our persisted, resolved layer display path.
     existing = (pya.Technology.technology_by_name(definition.technology)
                 if definition.technology in pya.Technology.technology_names() else None)
-    if existing is not None and existing.to_xml() != definition._technology.to_xml():
+    tech = prepare_technology(definition)
+    if existing is not None and existing.to_xml() not in (definition._technology.to_xml(), tech.to_xml()):
         raise ValueError("Registered Technology differs from " + str(definition.technology_file))
     runtime = PdkRuntime(definition, accept_unassigned)
-    tech = prepare_technology(definition)
     if existing is None:
         pya.Technology.register_technology(tech)
     else:
