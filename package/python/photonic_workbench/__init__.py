@@ -9,7 +9,7 @@ from .measurement_ui import MeasurementUI
 from .check_ui import CheckUI
 from .pdk import load_pdk
 
-__version__ = "0.23.3"
+__version__ = "0.23.4"
 BUNDLED_PDK_FILE = Path(__file__).resolve().parents[2] / "tech/GeneralPhotonics/pdk.json"
 MENU_ROOT = "tools_menu.photonic_workbench"
 MENU_ID = "info"
