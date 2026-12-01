@@ -28,14 +28,6 @@ On Windows, the default location is:
 
 Use **Path Length** to measure a connected path, **Check** to inspect connectivity, and **Extract** to export component lists and netlists.
 
-## Documentation
-
-Detailed guides are available in Japanese:
-
-- [Routing and editing](docs/routing.md)
-- [Defining a PDK](docs/process-json.md)
-- [Adding PCells](docs/pcell-api.md)
-
 ## License
 
 [MPL-2.0](LICENSE)
