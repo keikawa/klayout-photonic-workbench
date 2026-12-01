@@ -68,14 +68,14 @@ def register_pcells(layout, process, layers, defaults):
 
     def draw_arc_segment(cell, layer, radius, width, theta_start, theta_end, num_points=None):
         """
-        円弧状導波路を描画する関数
+        Draw an arc-shaped waveguide.
         
-        - cell: 対象セル
-        - layer: 対象レイヤ
-        - radius: 内中心からの半径 (μm)
-        - width: 導波路幅 (μm)
-        - theta_start, theta_end: 開始・終了角（ラジアン）
-        - num_points: 分割数
+        - cell: Target cell.
+        - layer: Target layer.
+        - radius: Centerline radius.
+        - width: Waveguide width.
+        - theta_start, theta_end: Start and end angles [rad].
+        - num_points: Number of subdivisions.
         """
         if num_points is None:
             arc_length = radius * abs(theta_end - theta_start)
@@ -102,20 +102,20 @@ def register_pcells(layout, process, layers, defaults):
 
     def draw_sbend(cell, layer, width, radius, x0=0, y0=0, *, trace=None):
         """
-        S字型導波路セグメントを挿入する関数
+        Insert an S-bend waveguide segment.
 
-        - cell: 挿入先セル
-        - layer: 対象レイヤ (LayerIndex または LayerInfo)
-        - width: 導波路幅 (µm)
-        - radius: ベンド半径 (µm)
-        - x0, y0: セグメント始点座標 (µm)
+        - cell: Target cell.
+        - layer: Target layer (LayerIndex or LayerInfo).
+        - width: Waveguide width.
+        - radius: Bend radius.
+        - x0, y0: Segment start coordinates.
         """
         layout = cell.layout()
         layer_info = layer if isinstance(layer, pya.LayerInfo) else layout.get_info(layer)
 
         dbu = layout.dbu
 
-        # 一時レイアウト作成
+        # Create a temporary layout.
         temp_layout = pya.Layout()
         temp_layer_index = temp_layout.insert_layer(layer_info)
 
@@ -125,15 +125,15 @@ def register_pcells(layout, process, layers, defaults):
         bend_a_region = pya.Region(bend_a_cell.begin_shapes_rec(temp_layer_index))
         cell.shapes(layer).insert(bend_a_region.transformed(pya.ICplxTrans(1.0, 0, False, x0, y0)))
 
-        # y座標スナップ用の45°導波路の始点座標（浮動小数）
+        # Start coordinates of the 45-degree waveguide used for y snapping.
         dx = 2 * radius * (math.cos(-math.pi / 4) - math.cos(-math.pi / 2))
         dy = 2 * radius * (math.sin(-math.pi / 4) - math.sin(-math.pi / 2))
 
-        # 法線ベクトル（+90°回転，浮動小数）
+        # Normal vector, rotated by +90 degrees, in floating point.
         nx = -math.sin(math.pi / 4)
         ny = math.cos(math.pi / 4)
 
-        # 幅方向両端の座標
+        # Coordinates of both edges across the width.
         p1 = (round(x0 + dx / 2 + nx * width / 2), round(y0 + dy / 2 + ny * width / 2))
         p2 = (round(x0 + dx / 2 - nx * width / 2), round(y0 + dy / 2 - ny * width / 2))
         
@@ -143,7 +143,7 @@ def register_pcells(layout, process, layers, defaults):
         add_x = center_x - x0
         add_y = center_y - y0
 
-        # スナップ補正量
+        # Snapping correction.
         #abs_y = y0 + dy
         #offset_y = math.ceil(abs_y * dbu) / dbu - abs_y
         #abs_x = x0 + dx + offset_y
@@ -154,14 +154,14 @@ def register_pcells(layout, process, layers, defaults):
         
 
 
-        # 幅方向両端（終点側）
+        # Coordinates of both edges at the end.
         p3 = (p2[0] + offset_y, p2[1] + offset_y)
         p4 = (p1[0] + offset_y, p1[1] + offset_y)
 
         p34_center_x = (p3[0] + p4[0]) / 2
         p34_center_y = (p3[1] + p4[1]) / 2
 
-        # 接続Polygon
+        # Connecting polygon.
         cell.shapes(layer).insert(pya.Polygon([pya.Point.from_dpoint(pya.DPoint(*p)) for p in [p1, p2, p3, p4]]))
 
         # Bend B
@@ -172,7 +172,7 @@ def register_pcells(layout, process, layers, defaults):
             bend_b_region.transformed(pya.ICplxTrans(1.0, 0, False, x0 + 2 * add_x + offset_y, y0 + 2 * add_y + offset_y - 2 * radius))
         )
 
-        # 終点側直線導波路
+        # Straight waveguide at the end.
         cell.shapes(layer).insert(pya.Box.from_dbox(pya.DBox(
             x0 + 2 * add_x + offset_y,
             y0 + 2 * add_y + offset_y - width / 2,
@@ -191,13 +191,13 @@ def register_pcells(layout, process, layers, defaults):
 
     def draw_taper(cell, layer, start_width, end_width, length):
         """
-        テーパ導波路を描画する関数
+        Draw a tapered waveguide.
 
-        - cell: 対象セル
-        - layer: 対象レイヤ
-        - start_width: 開始幅 (μm)
-        - end_width: 終了幅 (μm)
-        - length: 長さ (μm)
+        - cell: Target cell.
+        - layer: Target layer.
+        - start_width: Start width.
+        - end_width: End width.
+        - length: Taper length.
         """
         w0 = start_width
         w1 = end_width
@@ -215,15 +215,15 @@ def register_pcells(layout, process, layers, defaults):
 
     def draw_taper_exp(cell, layer, start_width, end_width, length, exponent=1.0, num=64):
         """
-        指数テーパ導波路を描画する関数
+        Draw an exponential waveguide taper.
 
-        - cell: 対象セル
-        - layer: 対象レイヤ
-        - start_width: 開始幅 (μm)
-        - end_width: 終了幅 (μm)
-        - length: 長さ (μm)
-        - exponent: 指数
-        - num: 分割数
+        - cell: Target cell.
+        - layer: Target layer.
+        - start_width: Start width.
+        - end_width: End width.
+        - length: Taper length.
+        - exponent: Taper exponent.
+        - num: Number of subdivisions.
         """
         w0 = start_width
         w1 = end_width
@@ -246,31 +246,31 @@ def register_pcells(layout, process, layers, defaults):
         
 
 
-    # 共通ポート描画ヘルパーは PhotonicsCommon.lym から取得する。
+    # Port helpers are imported from photonic_workbench.ports.
 
 
     def draw_cross_mark(cell, layer, center, length, width):
         """
-        十字マークを描く関数
+        Draw a cross mark.
 
         Parameters:
-        - cell: 描画対象のCell
-        - layer: 対象レイヤ（pya.LayerInfo or pya.LayerIndex）
-        - center: 中心座標 (pya.DPoint)
-        - length: 線の長さ [μm]
-        - width: 線の幅 [μm]
+        - cell: Target cell.
+        - layer: Target layer (pya.LayerInfo or pya.LayerIndex).
+        - center: Center coordinates (pya.DPoint).
+        - length: Line length [um].
+        - width: Line width [um].
         """
         l = length
         w = width
         cx = center.x
         cy = center.y
 
-        # 横線
+        # Horizontal line.
         h_box = pya.Box(
             int(cx - l / 2), int(cy - w / 2),
             int(cx + l / 2), int(cy + w / 2)
         )
-        # 縦線
+        # Vertical line.
         v_box = pya.Box(
             int(cx - w / 2), int(cy - l / 2),
             int(cx + w / 2), int(cy + l / 2)
@@ -285,13 +285,13 @@ def register_pcells(layout, process, layers, defaults):
 
     class GC_Focusing(pya.PCellDeclarationHelper):
         """
-        扇型グレーティングカプラ (Siベース + Ribグレーティング)
-        左右反転版 (左向きに展開)
+        Fan-shaped grating coupler with a silicon base and rib grating.
+        Mirrored horizontally to extend to the left.
         """
         def __init__(self):
             super().__init__()
 
-            # パラメータ設定
+            # Parameters.
             self.param("pitch", self.TypeDouble, "Pitch (µm)", default=0.654)
             self.param("duty", self.TypeDouble, "Duty Cycle (0.0-1.0)", default=0.5)
             self.param("n_periods", self.TypeInt, "Number of Periods", default=25)
@@ -308,56 +308,56 @@ def register_pcells(layout, process, layers, defaults):
 
         def produce_impl(self):
             clear_port_metadata(self.cell)
-            # 共通定数
+            # Shared constants.
             half_angle_rad = (self.angle / 2.0) * (math.pi / 180.0)
             grating_length = self.n_periods * self.pitch
             r_start = self.focus_length
             r_end = r_start + grating_length
             
-            # Ribのはみ出し量
+            # Rib overhang.
             margin = 1.5 
             
-            # Si層の延長量 (1.0µm追加)
+            # Extend the silicon layer by 1.0 um.
             si_extension = 1.0
             r_si_end = r_end + si_extension
 
-            # NODMY用の領域計算変数
+            # Bounds for the NODMY region.
             max_y_abs = 0.0
 
             # ---------------------------
-            # 1. Si層 (ベース扇型) の描画 [左右反転]
+            # 1. Draw the silicon base fan, mirrored horizontally.
             # ---------------------------
             si_pts = []
             
-            # 始点 (導波路入力部: (0,0))
+            # Start point at the waveguide input (0, 0).
             si_pts.append(pya.DPoint(0, self.wg_width / 2.0))
             si_pts.append(pya.DPoint(0, -self.wg_width / 2.0))
 
-            # 終端円弧 (r_si_endの位置) - 1um延長した半径を使用
+            # End arc at r_si_end, including the 1 um radius extension.
             arc_len = r_si_end * (half_angle_rad * 2)
             num_pts = int(arc_len / 0.1) + 4
             
             for i in range(num_pts + 1):
                 a = -half_angle_rad + (2 * half_angle_rad * i / num_pts)
-                # 反転: x = -r * cos(a)
+                # Mirror: x = -r * cos(a).
                 x = -r_si_end * math.cos(a)
                 y = r_si_end * math.sin(a)
                 si_pts.append(pya.DPoint(x, y))
                 
-                # NODMY用にSi層の広がりも考慮
+                # Include the silicon extent in the NODMY bounds.
                 if abs(y) > max_y_abs:
                     max_y_abs = abs(y)
 
             self.cell.shapes(self.si_layer).insert(pya.DPolygon(si_pts))
 
             # ---------------------------
-            # 2. Rib層 (グレーティング) の描画 [左右反転]
+            # 2. Draw the rib grating, mirrored horizontally.
             # ---------------------------
             for n in range(self.n_periods):
                 r_in = r_start + n * self.pitch
                 r_out = r_in + self.pitch * self.duty
                 
-                # 角度拡張計算 (内径基準)
+                # Calculate the angular extension from the inner radius.
                 current_arc_len_half = r_in * half_angle_rad
                 extended_arc_len_half = current_arc_len_half + margin
                 extended_half_angle = extended_arc_len_half / r_in
@@ -366,36 +366,36 @@ def register_pcells(layout, process, layers, defaults):
                 rib_arc_len = r_out * (extended_half_angle * 2)
                 rib_num_pts = int(rib_arc_len / 0.1) + 4
 
-                # 外径円弧
+                # Outer arc.
                 for i in range(rib_num_pts + 1):
                     a = -extended_half_angle + (2 * extended_half_angle * i / rib_num_pts)
-                    x = -r_out * math.cos(a) # 反転
+                    x = -r_out * math.cos(a) # Mirrored.
                     y = r_out * math.sin(a)
                     rib_pts.append(pya.DPoint(x, y))
                     
-                    # NODMY用に最大Yを記録
+                    # Track the maximum y coordinate for NODMY.
                     if abs(y) > max_y_abs:
                         max_y_abs = abs(y)
                 
-                # 内径円弧
+                # Inner arc.
                 for i in range(rib_num_pts, -1, -1):
                     a = -extended_half_angle + (2 * extended_half_angle * i / rib_num_pts)
-                    x = -r_in * math.cos(a) # 反転
+                    x = -r_in * math.cos(a) # Mirrored.
                     y = r_in * math.sin(a)
                     rib_pts.append(pya.DPoint(x, y))
 
                 self.cell.shapes(self.rib_layer).insert(pya.DPolygon(rib_pts))
 
             # ---------------------------
-            # 3. NODMY層 (全体を囲う長方形)
+            # 3. NODMY rectangle enclosing the full structure.
             # ---------------------------
-            # 余裕を持たせるためのバッファ
+            # Extra margin.
             bbox_margin = 5.0
             
-            # Ribの最外径
+            # Outermost rib radius.
             r_max_outer = r_start + (self.n_periods - 1) * self.pitch + self.pitch * self.duty
             
-            # 左端は Si層の延長端(r_si_end) と Rib最外径 のうち大きい(遠い)方
+            # Use the farther of the silicon end and the outermost rib for the left edge.
             x_min_abs = max(r_max_outer, r_si_end)
             
             nodmy_box = pya.DBox(
@@ -407,13 +407,13 @@ def register_pcells(layout, process, layers, defaults):
             self.cell.shapes(self.nodmy_layer).insert(nodmy_box)
 
             # ---------------------------
-            # 4. ポート追加
+            # 4. Add ports.
             # ---------------------------
             if self.ports and self.si_layer in PORT_LAYER_MAP:
-                # 右側から接続されるため、向きは0度 (右向きベクトル)
+                # Connect from the right: orientation is 0 degrees (rightward).
                 add_port(self.cell, "2", pya.DPoint(0, 0), 0, self.wg_width, layers["system.text"], PORT_LAYER_MAP[self.si_layer])
                 
-                # 出力ポート: 中心座標も反転
+                # Mirror the output port center as well.
                 center_x = -(r_start + grating_length / 2.0)
                 add_port(self.cell, "1", pya.DPoint(center_x, 0), 180, r_end * math.sin(half_angle_rad)*2, layers["system.text"], PORT_LAYER_MAP[self.si_layer], port_type="vertical")
 
@@ -422,15 +422,15 @@ def register_pcells(layout, process, layers, defaults):
 
     class GC_Focusing_Elliptic(pya.PCellDeclarationHelper):
         """
-        扇型グレーティングカプラ (共焦点楕円バージョン)
-        - 左右反転 (左向き展開)
-        - 楕円形状による位相整合補正
-        - Si層の後方延長
+        Fan-shaped grating coupler using confocal ellipses.
+        - Mirrored horizontally to extend to the left.
+        - Elliptical geometry for phase matching.
+        - Extended silicon backing.
         """
         def __init__(self):
             super().__init__()
 
-            # 幾何パラメータ
+            # Geometry parameters.
             self.param("pitch", self.TypeDouble, "Pitch (µm)", default=0.654)
             self.param("duty", self.TypeDouble, "Duty Cycle (0.0-1.0)", default=0.5)
             self.param("n_periods", self.TypeInt, "Number of Periods", default=25)
@@ -438,12 +438,12 @@ def register_pcells(layout, process, layers, defaults):
             self.param("focus_length", self.TypeDouble, "Focus Length (µm)", default=20.0)
             self.param("wg_width", self.TypeDouble, "Input Waveguide Width (µm)", default=0.44)
             
-            # 物理パラメータ (楕円形状計算用)
+            # Physical parameters for the ellipse calculation.
             self.param("n_eff", self.TypeDouble, "Effective Index (neff)", default=2.57)
             self.param("n_clad", self.TypeDouble, "Cladding Index (nclad)", default=1.45)
             self.param("theta_deg", self.TypeDouble, "Fiber Angle (degree)", default=8.0)
 
-            # レイヤパラメータ
+            # Layer parameters.
             self.param("si_layer", self.TypeLayer, "Si Layer", default=layers["WG0.core"])
             self.param("rib_layer", self.TypeLayer, "Rib Layer", default=layers.get("WG0.slab"))
             self.param("nodmy_layer", self.TypeLayer, "No-Dummy Layer", default=layers["system.nodmy"])
@@ -454,56 +454,56 @@ def register_pcells(layout, process, layers, defaults):
 
         def produce_impl(self):
             clear_port_metadata(self.cell)
-            # 共通定数
+            # Shared constants.
             half_angle_rad = (self.angle / 2.0) * (math.pi / 180.0)
             grating_length = self.n_periods * self.pitch
             r_start = self.focus_length
             r_end = r_start + grating_length
             
-            # 離心率 e の計算
-            # 位相整合条件: neff * r - nclad * sin(theta) * x = const
-            # これを極座標変換すると r = C / (1 - e * cos(a)) となる
+            # Calculate eccentricity e.
+            # Phase matching: neff * r - nclad * sin(theta) * x = const.
+            # In polar coordinates: r = C / (1 - e * cos(a)).
             theta_rad = self.theta_deg * (math.pi / 180.0)
             e = (self.n_clad * math.sin(theta_rad)) / self.n_eff
 
-            # 楕円半径計算用のヘルパー関数
-            # r0: 角度0(中心軸)における半径
-            # ang: 中心軸からの角度
+            # Helper for the elliptical radius.
+            # r0: Radius at angle 0, along the central axis.
+            # ang: Angle from the central axis.
             def get_r(r0, ang):
                 return r0 * (1.0 - e) / (1.0 - e * math.cos(ang))
 
-            # Ribのはみ出し量 (µm)
+            # Rib overhang [um].
             margin = 1.5 
             
-            # Si層の延長量 (1.0µm以上)
+            # Silicon extension, at least 1.0 um.
             si_extension = 1.5
             r_si_end_axis = r_end + si_extension
 
-            # NODMY用 最大Y座標記録
+            # Track the maximum y coordinate for NODMY.
             max_y_abs = 0.0
 
             # ---------------------------
-            # 1. Si層 (ベース扇型) の描画
+            # 1. Draw the silicon base fan.
             # ---------------------------
             si_pts = []
             
-            # 始点 (導波路入力部)
+            # Start point at the waveguide input.
             si_pts.append(pya.DPoint(0, self.wg_width / 2.0))
             si_pts.append(pya.DPoint(0, -self.wg_width / 2.0))
 
-            # 終端円弧 (楕円)
-            # 解像度計算のため最長半径を使用
-            r_si_max = get_r(r_si_end_axis, 0) # 角度0が最大ではないが目安として使用
+            # Elliptical end arc.
+            # Estimate the sampling resolution from the axial radius.
+            r_si_max = get_r(r_si_end_axis, 0) # Use the axial radius as a sampling estimate.
             arc_len = r_si_max * (half_angle_rad * 2)
             num_pts = int(arc_len / 0.1) + 8
             
             for i in range(num_pts + 1):
                 a = -half_angle_rad + (2 * half_angle_rad * i / num_pts)
                 
-                # 楕円半径の計算
+                # Calculate the elliptical radius.
                 r_local = get_r(r_si_end_axis, a)
                 
-                # 左右反転 (-x方向)
+                # Mirror horizontally toward negative x.
                 x = -r_local * math.cos(a)
                 y = r_local * math.sin(a)
                 si_pts.append(pya.DPoint(x, y))
@@ -514,25 +514,25 @@ def register_pcells(layout, process, layers, defaults):
             self.cell.shapes(self.si_layer).insert(pya.DPolygon(si_pts))
 
             # ---------------------------
-            # 2. Rib層 (グレーティング) の描画
+            # 2. Draw the rib grating.
             # ---------------------------
             for n in range(self.n_periods):
-                # 中心軸上の半径
+                # Radius on the central axis.
                 r_in_axis = r_start + n * self.pitch
                 r_out_axis = r_in_axis + self.pitch * self.duty
                 
-                # 角度拡張計算 (簡易的に中心軸上の半径r_in_axisを用いて角度換算)
+                # Approximate the angular extension using the axial radius r_in_axis.
                 current_arc_len_half = r_in_axis * half_angle_rad
                 extended_arc_len_half = current_arc_len_half + margin
                 extended_half_angle = extended_arc_len_half / r_in_axis
 
                 rib_pts = []
                 
-                # 描画点数
+                # Number of sampled points.
                 rib_arc_len = r_out_axis * (extended_half_angle * 2)
                 rib_num_pts = int(rib_arc_len / 0.1) + 4
 
-                # 外径円弧 (楕円)
+                # Outer elliptical arc.
                 for i in range(rib_num_pts + 1):
                     a = -extended_half_angle + (2 * extended_half_angle * i / rib_num_pts)
                     r_local = get_r(r_out_axis, a)
@@ -543,7 +543,7 @@ def register_pcells(layout, process, layers, defaults):
                     if abs(y) > max_y_abs:
                         max_y_abs = abs(y)
                 
-                # 内径円弧 (楕円) - 逆順
+                # Inner elliptical arc, in reverse order.
                 for i in range(rib_num_pts, -1, -1):
                     a = -extended_half_angle + (2 * extended_half_angle * i / rib_num_pts)
                     r_local = get_r(r_in_axis, a)
@@ -554,13 +554,13 @@ def register_pcells(layout, process, layers, defaults):
                 self.cell.shapes(self.rib_layer).insert(pya.DPolygon(rib_pts))
 
             # ---------------------------
-            # 3. NODMY層 (Bounding Box)
+            # 3. NODMY bounding box.
             # ---------------------------
             bbox_margin = 5.0
             
-            # 左端座標の計算
-            # Siの先端、またはRibの最外周の先端のどちらか遠い方
-            # 角度0 (a=0) のとき cos(a)=1 で分母最小 -> 半径最大。つまりX軸上が最も遠い。
+            # Calculate the left edge.
+            # Use the farther of the silicon tip and the outermost rib tip.
+            # At a = 0, cos(a) = 1 minimizes the denominator and maximizes the axial radius.
             
             r_rib_outer_axis = r_start + (self.n_periods - 1) * self.pitch + self.pitch * self.duty
             r_rib_max = get_r(r_rib_outer_axis, 0)
@@ -577,19 +577,19 @@ def register_pcells(layout, process, layers, defaults):
             self.cell.shapes(self.nodmy_layer).insert(nodmy_box)
 
             # ---------------------------
-            # 4. ポート追加
+            # 4. Add ports.
             # ---------------------------
             if self.ports and self.si_layer in PORT_LAYER_MAP:
-                # 入力ポート (細線導波路側)
+                # Input port on the narrow waveguide side.
                 add_port(self.cell, "2", pya.DPoint(0, 0), 0, self.wg_width, layers["system.text"], PORT_LAYER_MAP[self.si_layer])
                 
-                # 出力ポート (ファイバ結合位置目安)
-                # グレーティングの中心位置
+                # Output port approximating the fiber coupling position.
+                # Grating center position.
                 center_dist_axis = r_start + grating_length / 2.0
-                # 実際の放射角や位置は複雑ですが、便宜的に中心軸上に配置
+                # Place the port on the central axis as a geometric approximation.
                 center_x = -get_r(center_dist_axis, 0)
                 
-                # ポート幅は末端のY幅程度にしておく
+                # Approximate the port width by the terminal y span.
                 port_width = r_end * math.sin(half_angle_rad) * 2
                 add_port(self.cell, "1", pya.DPoint(center_x, 0), 180, port_width, layers["system.text"], PORT_LAYER_MAP[self.si_layer], port_type="vertical")
 
@@ -598,7 +598,7 @@ def register_pcells(layout, process, layers, defaults):
 
     class WG_Straight(pya.PCellDeclarationHelper):
         """
-        直線導波路
+        Straight waveguide.
         """
         def __init__(self):
             super().__init__()
@@ -619,7 +619,7 @@ def register_pcells(layout, process, layers, defaults):
 
             self.cell.shapes(self.layer).insert(pya.Box.from_dbox(pya.DBox(0, -w / 2, l, w / 2)))
 
-            # ポート配置
+            # Place ports.
             if self.ports and self.layer in PORT_LAYER_MAP:
                 port_lyr = PORT_LAYER_MAP[self.layer]
                 add_port(self.cell, "1", pya.DPoint(0, 0), 180, self.width, layers["system.text"], port_lyr)
@@ -631,7 +631,7 @@ def register_pcells(layout, process, layers, defaults):
 
     class WG_Taper(pya.PCellDeclarationHelper):
         """
-        テーパー導波路
+        Tapered waveguide.
         """
         def __init__(self):
             super().__init__()
@@ -654,7 +654,7 @@ def register_pcells(layout, process, layers, defaults):
 
             draw_taper(self.cell, self.layer, w0, w1, l)
 
-            # ポート配置
+            # Place ports.
             if self.ports and self.layer in PORT_LAYER_MAP:
                 port_lyr = PORT_LAYER_MAP[self.layer]
                 add_port(self.cell, "1", pya.DPoint(0, 0), 180, self.start_width, layers["system.text"], port_lyr)
@@ -666,7 +666,7 @@ def register_pcells(layout, process, layers, defaults):
 
     class WG_TaperExp(pya.PCellDeclarationHelper):
         """
-        指数テーパー導波路
+        Exponential waveguide taper.
         """
         def __init__(self):
             super().__init__()
@@ -702,7 +702,7 @@ def register_pcells(layout, process, layers, defaults):
 
     class WG_RectSpiral(pya.PCellDeclarationHelper):
         """
-        円弧と直線を組み合わせた矩形螺旋遅延線 (修正版)
+        Rectangular spiral delay line combining arcs and straight sections.
         """
         def __init__(self):
             super().__init__()
@@ -728,12 +728,12 @@ def register_pcells(layout, process, layers, defaults):
             r = self.radius / dbu
             pitch = self.interval / dbu
             
-            # 直線区間の長さ管理 [水平方向, 垂直方向]
+            # Straight section lengths [horizontal, vertical].
             current_lens = [self.inner_length / dbu, self.inner_length / dbu]
 
-            # 現在のタートル（描画点）の状態
+            # Current drawing position and heading.
             current_pt = pya.DPoint(0, 0)
-            current_angle = 0.0 # ラジアン (0 = East)
+            current_angle = 0.0 # Radians (0 = east).
 
             # Port 1 (Start)
             if self.ports and self.layer in PORT_LAYER_MAP:
@@ -745,18 +745,18 @@ def register_pcells(layout, process, layers, defaults):
             trace = []
 
             for i in range(total_segments):
-                # --- 1. 直線部分 ---
+                # 1. Straight section.
                 l = current_lens[i % 2]
                 physical_length += (max(0, l) + math.pi * r / 2) * dbu
                 
                 if l > 0:
-                    # 進行方向ベクトル (u) と 横方向ベクトル (v: 左手系90度)
+                    # Forward vector u and leftward normal v, rotated by +90 degrees.
                     ux = math.cos(current_angle)
                     uy = math.sin(current_angle)
                     vx = -uy
                     vy = ux
                     
-                    # 直線の4隅の座標を計算
+                    # Calculate the four corners of the straight section.
                     # P1: Start Right
                     p1 = current_pt + pya.DPoint(vx * (-w/2), vy * (-w/2))
                     # P2: End Right
@@ -768,44 +768,44 @@ def register_pcells(layout, process, layers, defaults):
                     
                     poly_pts = [p1, p2, p3, p4]
                     
-                    # DPoint -> Point (Integer) 変換
+                    # Convert DPoint to integer Point.
                     int_pts = [pya.Point.from_dpoint(p) for p in poly_pts]
                     self.cell.shapes(self.layer).insert(pya.Polygon(int_pts))
 
                     trace.append(line((current_pt.x,current_pt.y),
                                       (current_pt.x+ux*l,current_pt.y+uy*l)))
-                    # 現在位置を直線の分だけ進める
+                    # Advance the position by the straight section length.
                     current_pt += pya.DPoint(ux * l, uy * l)
 
-                # 次回の同方向の直線長さをピッチ分増やす
+                # Increase the next straight section in this direction by one pitch.
                 current_lens[i % 2] += pitch
 
-                # --- 2. コーナー部分 (90度左曲げ) ---
+                # 2. Corner: 90-degree left bend.
                 
-                # 曲率中心: 進行方向に対して左側(+90度)にR
+                # Center of curvature: R to the left of the heading (+90 degrees).
                 center_angle = current_angle + math.pi/2
                 center_pt = current_pt + pya.DPoint(r * math.cos(center_angle), r * math.sin(center_angle))
 
-                # 円弧の開始・終了角
+                # Start and end angles of the arc.
                 arc_ang_start = current_angle - math.pi/2
                 arc_ang_end = current_angle
                 trace.append(arc((center_pt.x,center_pt.y),r,math.degrees(arc_ang_start),90))
 
-                # 分割数計算
+                # Calculate the number of subdivisions.
                 arc_length = r * abs(arc_ang_end - arc_ang_start)
                 base = max(int(arc_length / 100), 1)
                 num_points = int(2 ** math.ceil(math.log(base, 2)))
                 num_points = max(num_points, 8)
 
                 pts = []
-                # 外周 (Outer = Right side of path) -> Radius: r + w/2
+                # Outer edge (right of the path): radius r + w/2.
                 for j in range(num_points + 1):
                     theta = arc_ang_start + (arc_ang_end - arc_ang_start) * j / num_points
                     x = center_pt.x + (r + w/2) * math.cos(theta)
                     y = center_pt.y + (r + w/2) * math.sin(theta)
                     pts.append(pya.Point.from_dpoint(pya.DPoint(x, y)))
 
-                # 内周 (Inner = Left side of path) -> Radius: r - w/2
+                # Inner edge (left of the path): radius r - w/2.
                 for j in reversed(range(num_points + 1)):
                     theta = arc_ang_start + (arc_ang_end - arc_ang_start) * j / num_points
                     x = center_pt.x + (r - w/2) * math.cos(theta)
@@ -814,9 +814,9 @@ def register_pcells(layout, process, layers, defaults):
 
                 self.cell.shapes(self.layer).insert(pya.Polygon(pts))
 
-                # 状態更新: 90度回転し、円弧の終端へ移動
+                # Rotate the heading by 90 degrees and advance to the arc end.
                 current_angle += math.pi/2
-                # 終端座標: 中心から arc_ang_end 方向へ R
+                # End position: R from the center in direction arc_ang_end.
                 current_pt = center_pt + pya.DPoint(r * math.cos(arc_ang_end), r * math.sin(arc_ang_end))
 
             # Port 2 (End)
@@ -832,14 +832,14 @@ def register_pcells(layout, process, layers, defaults):
     class WG_EdgeCoupler(pya.PCellDeclarationHelper):
         """
         Edge Coupler (Spot-size Converter)
-        直線導波路 + テーパ + 直線導波路
-        ND_LAYERで全体を覆うオプション付き
+        Straight input waveguide, taper, and straight output waveguide.
+        Optionally cover the entire structure with ND_LAYER.
         """
 
         def __init__(self):
             super().__init__()
 
-            # パラメータ
+            # Parameters.
             self.param("wg1_width", self.TypeDouble, "Input WG width (um)", default=defaults.width_um)
             self.param("wg1_length", self.TypeDouble, "Input WG length (um)", default=5.0)
             self.param("wg2_width", self.TypeDouble, "Output WG width (um)", default=0.2)
@@ -857,7 +857,7 @@ def register_pcells(layout, process, layers, defaults):
             cell = self.cell
             ly = self.layout
 
-            # dbu 換算
+            # Convert to database units.
             w1 = int(round(self.wg1_width / dbu))
             w2 = int(round(self.wg2_width / dbu))
             l1 = int(round(self.wg1_length / dbu))
@@ -866,11 +866,11 @@ def register_pcells(layout, process, layers, defaults):
 
             total_length = l1 + lt + l2
 
-            # --- 直線導波路 (入力側) ---
+            # Straight input waveguide.
             box1 = pya.Box(0, -w1 // 2, l1, w1 // 2)
             cell.shapes(self.layer).insert(box1)
 
-            # --- テーパ部 ---
+            # Taper section.
             taper_pts = [
                 pya.Point(l1, -w1 // 2),
                 pya.Point(l1,  w1 // 2),
@@ -880,11 +880,11 @@ def register_pcells(layout, process, layers, defaults):
             taper_polygon = pya.Polygon(taper_pts)
             cell.shapes(self.layer).insert(taper_polygon)
 
-            # --- 直線導波路 (出力側) ---
+            # Straight output waveguide.
             box2 = pya.Box(l1 + lt, -w2 // 2, l1 + lt + l2, w2 // 2)
             cell.shapes(self.layer).insert(box2)
 
-            # --- ポート配置 ---
+            # Place ports.
             if self.ports and self.layer in PORT_LAYER_MAP:
                 port_lyr = PORT_LAYER_MAP[self.layer]
                 add_port(cell, "1", pya.DPoint(0, 0), 180, self.wg1_width, layers["system.text"], port_lyr)
@@ -896,7 +896,7 @@ def register_pcells(layout, process, layers, defaults):
 
     class WG_Bend90(pya.PCellDeclarationHelper):
         """
-        90°曲げ導波路
+        90-degree waveguide bend.
         """
         def __init__(self):
             super().__init__()
@@ -920,7 +920,7 @@ def register_pcells(layout, process, layers, defaults):
 
             draw_arc_segment(self.cell, self.layer, r, w, -math.pi/2, 0, None)
 
-            # ポート配置
+            # Place ports.
             if self.ports and self.layer in PORT_LAYER_MAP:
                 port_lyr = PORT_LAYER_MAP[self.layer]
                 add_port(self.cell, "1", pya.DPoint(0, 0), 180, self.width, layers["system.text"], port_lyr)
@@ -932,7 +932,7 @@ def register_pcells(layout, process, layers, defaults):
 
     class WG_SBend(pya.PCellDeclarationHelper):
         """
-        S字曲げ導波路
+        S-bend waveguide.
         """
         def __init__(self):
             super().__init__()
@@ -957,7 +957,7 @@ def register_pcells(layout, process, layers, defaults):
             trace = []
             physical_length = draw_sbend(self.cell, self.layer, w, r, trace=trace) * dbu
 
-            # ポート配置
+            # Place ports.
             if self.ports and self.layer in PORT_LAYER_MAP:
                 dx = 2 * r * (math.cos(-math.pi / 4) - math.cos(-math.pi / 2))
                 dy = 2 * r * (math.sin(-math.pi / 4) - math.sin(-math.pi / 2))
@@ -980,7 +980,7 @@ def register_pcells(layout, process, layers, defaults):
 
     class WG_SBendCos(pya.PCellDeclarationHelper):
         """
-        Cos関数を使ったS字導波路（端点補正つき法線オフセット）
+        Cosine S-bend with normal offsets and corrected endpoints.
         """
 
         def __init__(self):
@@ -1031,11 +1031,11 @@ def register_pcells(layout, process, layers, defaults):
 
                 x, y = center_pts[i]
 
-                # オフセット後の点を作成
+                # Create the offset points.
                 up = pya.DPoint(x + nx * w / 2, y + ny * w / 2)
                 down = pya.DPoint(x - nx * w / 2, y - ny * w / 2)
 
-                # 端点のxは強制的に固定（ズレ防止）
+                # Fix endpoint x coordinates to prevent drift.
                 if i == 0:
                     up.x = 0
                     down.x = 0
@@ -1060,7 +1060,7 @@ def register_pcells(layout, process, layers, defaults):
 
     class WG_DirectionalCoupler(pya.PCellDeclarationHelper):
         """
-        方向性結合器
+        Directional coupler.
         """
         def __init__(self):
             super().__init__()
@@ -1084,11 +1084,11 @@ def register_pcells(layout, process, layers, defaults):
             x1    = Lc / 2
             r = self.radius / dbu
 
-            # 方向性結合器本体
+            # Directional coupler body.
             self.cell.shapes(self.layer).insert(pya.Box.from_dbox(pya.DBox(-Lc / 2, + gap / 2, Lc / 2, w + gap / 2)))
             self.cell.shapes(self.layer).insert(pya.Box.from_dbox(pya.DBox(-Lc / 2, - w - gap / 2, Lc / 2, - gap / 2)))
 
-            # Sベンドの一時レイアウト
+            # Temporary layout for the S-bend.
             temp_layout = pya.Layout()
             temp_layer_index = temp_layout.insert_layer(pya.LayerInfo(self.layer.layer, self.layer.datatype))
             tmp_cell = temp_layout.create_cell("SBEND_TMP")
@@ -1096,7 +1096,7 @@ def register_pcells(layout, process, layers, defaults):
             access_length = draw_sbend(tmp_cell, temp_layer_index, w, r, x1, sep, trace=access_trace) * dbu
             region = pya.Region(tmp_cell.begin_shapes_rec(temp_layer_index))
 
-            # 4方向に配置してセルに挿入（回転・反転あり）
+            # Insert four rotated or mirrored copies into the cell.
             for trans in [
                 pya.ICplxTrans(1.0, 0, False, 0, 0),
                 pya.ICplxTrans(1.0, 0, True, 0, 0),
@@ -1105,7 +1105,7 @@ def register_pcells(layout, process, layers, defaults):
             ]:
                 self.cell.shapes(self.layer).insert(region.transformed(trans))
 
-            # ポート配置
+            # Place ports.
             if self.ports and self.layer in PORT_LAYER_MAP:
                 dx = 2 * r * (math.cos(-math.pi / 4) - math.cos(-math.pi / 2))
                 dy = 2 * r * (math.sin(-math.pi / 4) - math.sin(-math.pi / 2))
@@ -1160,19 +1160,19 @@ def register_pcells(layout, process, layers, defaults):
             r       = self.radius          / dbu
             x1      = mmi_l / 2 + tap_l
 
-            # MMI本体
+            # MMI body.
             self.cell.shapes(self.layer).insert(
                 pya.Box.from_dbox(pya.DBox(-mmi_l / 2, -mmi_w / 2, mmi_l / 2, mmi_w / 2))
             )
 
-            # Taper 一時レイアウト
+            # Temporary layout for the taper.
             temp_layout = pya.Layout()
             temp_layer_index = temp_layout.insert_layer(pya.LayerInfo(self.layer.layer, self.layer.datatype))
             tmp_taper = temp_layout.create_cell("TAPER_TMP")
             draw_taper(tmp_taper, temp_layer_index, w, taper_w, tap_l)
             taper_region_in = pya.Region(tmp_taper.begin_shapes_rec(temp_layer_index))
 
-            # Taper配置
+            # Place tapers.
             taper_transforms = [
                 pya.ICplxTrans(1.0,   0, False, -x1,  sep),
                 pya.ICplxTrans(1.0,   0, False, -x1, -sep),
@@ -1183,7 +1183,7 @@ def register_pcells(layout, process, layers, defaults):
                 self.cell.shapes(self.layer).insert(taper_region_in.transformed(trans))
 
             if self.use_sbend:
-                # Sベンドの配置
+                # Place S-bends.
                 tmp_sbend = temp_layout.create_cell("SBEND_TMP")
                 access_trace = []
                 access_length = draw_sbend(tmp_sbend, temp_layer_index, w, r, x1, sep, trace=access_trace) * dbu
@@ -1197,7 +1197,7 @@ def register_pcells(layout, process, layers, defaults):
                 ]:
                     self.cell.shapes(self.layer).insert(sbend_region.transformed(trans))
 
-                # Sベンド用のポート配置
+                # Place ports for the S-bends.
                 if self.ports and self.layer in PORT_LAYER_MAP:
                     dx = 2 * r * (math.cos(-math.pi / 4) - math.cos(-math.pi / 2))
                     dy = 2 * r * (math.sin(-math.pi / 4) - math.sin(-math.pi / 2))
@@ -1213,7 +1213,7 @@ def register_pcells(layout, process, layers, defaults):
                     add_port(self.cell, "4", pya.DPoint(+x_end, +y_end), 0, self.width, layers["system.text"], port_lyr)
 
             else:
-                # 既存の90度ベンドと直線部の配置
+                # Place 90-degree bends and straight sections.
                 offset_x = (math.ceil(x1 * dbu) / dbu - x1)
                 offset_y = (math.ceil((sep + r) * dbu) / dbu - (sep + r))
 
@@ -1234,7 +1234,7 @@ def register_pcells(layout, process, layers, defaults):
                 for trans in bend_transforms:
                     self.cell.shapes(self.layer).insert(bend_region.transformed(trans))
 
-                # 入出力直線部
+                # Straight input and output sections.
                 self.cell.shapes(self.layer).insert(pya.Box.from_dbox(pya.DBox(-x1 - offset_x, -w/2 + sep, -x1, w/2 + sep)))
                 self.cell.shapes(self.layer).insert(pya.Box.from_dbox(pya.DBox(-x1 - offset_x, -w/2 - sep, -x1, w/2 - sep)))
                 self.cell.shapes(self.layer).insert(pya.Box.from_dbox(pya.DBox(x1, -w/2 + sep, x1 + offset_x, w/2 + sep)))
@@ -1244,7 +1244,7 @@ def register_pcells(layout, process, layers, defaults):
                 self.cell.shapes(self.layer).insert(pya.Box.from_dbox(pya.DBox(x1 + offset_x + r - w / 2, sep + r, x1 + offset_x + r + w / 2, sep + r + offset_y)))
                 self.cell.shapes(self.layer).insert(pya.Box.from_dbox(pya.DBox(x1 + offset_x + r - w / 2, -sep - r, x1 + offset_x + r + w / 2, -sep - r - offset_y)))
 
-                # 既存のポート配置
+                # Place ports for the 90-degree bends.
                 if self.ports and self.layer in PORT_LAYER_MAP:
                     x_port_in  = (-x1 - offset_x - r) * dbu
                     x_port_out = ( x1 + offset_x + r) * dbu
@@ -1298,12 +1298,12 @@ def register_pcells(layout, process, layers, defaults):
             offset_x = (math.ceil(x1 * dbu) / dbu - x1)
             offset_y = (math.ceil((sep + r) * dbu) / dbu - (sep + r))
 
-            # MMI本体
+            # MMI body.
             self.cell.shapes(self.layer).insert(
                 pya.Box.from_dbox(pya.DBox(-mmi_l / 2, -mmi_w / 2, mmi_l / 2, mmi_w / 2))
             )
 
-            # 一時レイアウト作成
+            # Create a temporary layout.
             temp_layout = pya.Layout()
             temp_layer_index = temp_layout.insert_layer(pya.LayerInfo(self.layer.layer, self.layer.datatype))
 
@@ -1325,24 +1325,24 @@ def register_pcells(layout, process, layers, defaults):
             ]:
                 self.cell.shapes(self.layer).insert(taper_region_out.transformed(trans))
 
-            # --- 入力直線部 (共通) ---
+            # Shared straight input section.
             self.cell.shapes(self.layer).insert(pya.Box.from_dbox(pya.DBox(-x1 - offset_x - r, -w/2, -x1, w/2)))
 
             input_length = (offset_x + r) * dbu
             if self.use_sbend:
-                # --- Sベンド ---
+                # S-bend.
                 tmp_sbend = temp_layout.create_cell("SBEND_TMP")
                 access_trace = []
                 access_length = draw_sbend(tmp_sbend, temp_layer_index, w, r, x1, sep, trace=access_trace) * dbu
                 sbend_region = pya.Region(tmp_sbend.begin_shapes_rec(temp_layer_index))
 
                 for trans in [
-                    pya.ICplxTrans(1.0, 0, False, 0, 0),  # 右上
-                    pya.ICplxTrans(1.0, 0, True, 0, 0),   # 右下
+                    pya.ICplxTrans(1.0, 0, False, 0, 0),  # Upper right.
+                    pya.ICplxTrans(1.0, 0, True, 0, 0),   # Lower right.
                 ]:
                     self.cell.shapes(self.layer).insert(sbend_region.transformed(trans))
 
-                # --- ポート配置 (Sベンド) ---
+                # Place ports for the S-bends.
                 if self.ports and self.layer in PORT_LAYER_MAP:
                     dx = 2 * r * (math.cos(-math.pi / 4) - math.cos(-math.pi / 2))
                     dy = 2 * r * (math.sin(-math.pi / 4) - math.sin(-math.pi / 2))
@@ -1359,7 +1359,7 @@ def register_pcells(layout, process, layers, defaults):
                     add_port(self.cell, "3", pya.DPoint(x_end, y_end), 0, self.width, layers["system.text"], port_lyr)
 
             else:
-                # --- 既存の90度ベンド ---
+                # 90-degree bends.
                 access_length = (math.pi * r / 2 + offset_x + offset_y) * dbu
                 access_trace = [line((x1,sep),(x1+offset_x,sep)),
                                 arc((x1+offset_x,sep+r),r,-90,90),
@@ -1373,13 +1373,13 @@ def register_pcells(layout, process, layers, defaults):
                 ]:
                     self.cell.shapes(self.layer).insert(bend_region.transformed(trans))
 
-                # --- 出力直線部 ---
+                # Straight output sections.
                 self.cell.shapes(self.layer).insert(pya.Box.from_dbox(pya.DBox(x1, -w/2 + sep, x1 + offset_x, w/2 + sep)))
                 self.cell.shapes(self.layer).insert(pya.Box.from_dbox(pya.DBox(x1, -w/2 - sep, x1 + offset_x, w/2 - sep)))
                 self.cell.shapes(self.layer).insert(pya.Box.from_dbox(pya.DBox(x1 + offset_x + r - w / 2, sep + r, x1 + offset_x + r + w / 2, sep + r + offset_y)))
                 self.cell.shapes(self.layer).insert(pya.Box.from_dbox(pya.DBox(x1 + offset_x + r - w / 2, -sep - r, x1 + offset_x + r + w / 2, -sep - r - offset_y)))
 
-                # --- ポート配置 (90度ベンド) ---
+                # Place ports for the 90-degree bends.
                 if self.ports and self.layer in PORT_LAYER_MAP:
                     x_port_in  = (-x1 - offset_x - r) * dbu
                     x_port_out = ( x1 + offset_x + r) * dbu
@@ -1427,60 +1427,60 @@ def register_pcells(layout, process, layers, defaults):
             x1    = Lc / 2
             r     = self.bend_radius / dbu
 
-            # --- リング本体直線部 ---
+            # Straight sections of the ring.
             self.cell.shapes(self.layer).insert(pya.Box.from_dbox(pya.DBox(-x1, -r - w / 2, x1, -r + w / 2)))
             self.cell.shapes(self.layer).insert(pya.Box.from_dbox(pya.DBox(-x1,  r - w / 2, x1,  r + w / 2)))
 
-            # 一時レイアウト
+            # Temporary layout.
             temp_layout = pya.Layout()
             temp_layer_index = temp_layout.insert_layer(pya.LayerInfo(self.layer.layer, self.layer.datatype))
 
-            # --- 半円ベンド1回描画 ---
+            # Draw one semicircular bend for reuse.
             tmp_bend = temp_layout.create_cell("BEND_TMP")
             draw_arc_segment(tmp_bend, temp_layer_index, r, w, -math.pi/2, math.pi/2, None)
             bend_region = pya.Region(tmp_bend.begin_shapes_rec(temp_layer_index))
 
-            # 上下左右の半円ベンド配置
+            # Place the semicircular bends on both sides.
             bend_transforms = [
-                pya.ICplxTrans(1.0,   0, False,  x1, -r),  # 右下
-                pya.ICplxTrans(1.0, 180, True,  -x1, -r),  # 左下
+                pya.ICplxTrans(1.0,   0, False,  x1, -r),  # Lower right.
+                pya.ICplxTrans(1.0, 180, True,  -x1, -r),  # Lower left.
             ]
             for trans in bend_transforms:
                 self.cell.shapes(self.layer).insert(bend_region.transformed(trans))
 
-            # --- Sベンド1回描画 ---
+            # Draw one S-bend for reuse.
             tmp_sbend = temp_layout.create_cell("SBEND_TMP")
             access_trace = []
             access_length = draw_sbend(tmp_sbend, temp_layer_index, w, r, x1, r + 2 * sep, trace=access_trace) * dbu
             sbend_region = pya.Region(tmp_sbend.begin_shapes_rec(temp_layer_index))
 
-            # バス導波路
+            # Bus waveguide.
             if self.with_bus_waveguide:
-                # 直線部
+                # Straight section.
                 self.cell.shapes(self.layer).insert(
                     pya.Box.from_dbox(pya.DBox(-x1, -r - 2 * sep - w / 2, x1, -r - 2 * sep + w / 2))
                 )
-                # Sベンド左右
+                # S-bends on both sides.
                 for trans in [
-                    pya.ICplxTrans(1.0,   0, True,  0, 0),    # 右側(X反転)
-                    pya.ICplxTrans(1.0, 180, False, 0, 0),    # 左側(180°)
+                    pya.ICplxTrans(1.0,   0, True,  0, 0),    # Right side, mirrored across the x axis.
+                    pya.ICplxTrans(1.0, 180, False, 0, 0),    # Left side, rotated by 180 degrees.
                 ]:
                     self.cell.shapes(self.layer).insert(sbend_region.transformed(trans))
 
-            # ドロップ導波路
+            # Drop waveguide.
             if self.with_drop_waveguide:
-                # 直線部
+                # Straight section.
                 self.cell.shapes(self.layer).insert(
                     pya.Box.from_dbox(pya.DBox(-x1, r + 2 * sep - w / 2, x1, r + 2 * sep + w / 2))
                 )
-                # Sベンド左右
+                # S-bends on both sides.
                 for trans in [
-                    pya.ICplxTrans(1.0,   0, False, 0, 0),    # 右側(そのまま)
-                    pya.ICplxTrans(1.0, 180, True,  0, 0),    # 左側(180°+X反転)
+                    pya.ICplxTrans(1.0,   0, False, 0, 0),    # Right side, original orientation.
+                    pya.ICplxTrans(1.0, 180, True,  0, 0),    # Left side, mirrored across the x axis and rotated by 180 degrees.
                 ]:
                     self.cell.shapes(self.layer).insert(sbend_region.transformed(trans))
 
-            # --- ポート配置 ---
+            # Place ports.
             if self.ports and self.layer in PORT_LAYER_MAP:
                 dx = 2 * r * (math.cos(-math.pi / 4) - math.cos(-math.pi / 2))
                 dy = 2 * r * (math.sin(-math.pi / 4) - math.sin(-math.pi / 2))
@@ -1552,68 +1552,68 @@ def register_pcells(layout, process, layers, defaults):
             x2    = x1 + r
             halfLs = Ls / 2
 
-            # --- リング本体横の直線部（カプラ部分） ---
+            # Horizontal straight sections of the ring at the couplers.
             self.cell.shapes(self.layer).insert(pya.Box.from_dbox(pya.DBox(-x1, -r - halfLs - w / 2, x1, -r - halfLs + w / 2)))
             self.cell.shapes(self.layer).insert(pya.Box.from_dbox(pya.DBox(-x1,  r + halfLs - w / 2, x1,  r + halfLs + w / 2)))
 
-            # 一時レイアウト
+            # Temporary layout.
             temp_layout = pya.Layout()
             temp_layer_index = temp_layout.insert_layer(pya.LayerInfo(self.layer.layer, self.layer.datatype))
 
-            # --- 1/4円ベンド ---
+            # Quarter-circle bend.
             tmp_quarter = temp_layout.create_cell("Q_BEND_TMP")
             draw_arc_segment(tmp_quarter, temp_layer_index, r, w, -math.pi/2, 0, None)  # -90°→0°
             quarter_region = pya.Region(tmp_quarter.begin_shapes_rec(temp_layer_index))
 
-            # 右側：下1/4円 + 上1/4円（上下オフセット）
+            # Right side: lower and upper quarter circles with vertical offsets.
             self.cell.shapes(self.layer).insert(quarter_region.transformed(
-                pya.ICplxTrans(1.0,   0, False,  x1, -r - halfLs)))   # 右下
+                pya.ICplxTrans(1.0,   0, False,  x1, -r - halfLs)))   # Lower right.
             self.cell.shapes(self.layer).insert(quarter_region.transformed(
-                pya.ICplxTrans(1.0,   0, True,   x1,  r + halfLs)))   # 右上
+                pya.ICplxTrans(1.0,   0, True,   x1,  r + halfLs)))   # Upper right.
 
-            # 左側：下1/4円 + 上1/4円（上下オフセット＋反転）
+            # Left side: mirrored lower and upper quarter circles with vertical offsets.
             self.cell.shapes(self.layer).insert(quarter_region.transformed(
-                pya.ICplxTrans(1.0, 180, True,  -x1, -r - halfLs)))   # 左下
+                pya.ICplxTrans(1.0, 180, True,  -x1, -r - halfLs)))   # Lower left.
             self.cell.shapes(self.layer).insert(quarter_region.transformed(
-                pya.ICplxTrans(1.0, 180, False, -x1,  r + halfLs)))   # 左上
+                pya.ICplxTrans(1.0, 180, False, -x1,  r + halfLs)))   # Upper left.
 
-            # --- 縦の直線部 ---
-            # 右側縦
+            # Vertical straight sections.
+            # Right vertical section.
             self.cell.shapes(self.layer).insert(pya.Box.from_dbox(
                 pya.DBox(x2 - w/2, - halfLs, x2 + w/2, + halfLs)))
-            # 左側縦
+            # Left vertical section.
             self.cell.shapes(self.layer).insert(pya.Box.from_dbox(
                 pya.DBox(-x2 - w/2, - halfLs, -x2 + w/2, + halfLs)))
 
-            # --- Sベンド（バス・ドロップ導波路用） ---
+            # S-bends for the bus and drop waveguides.
             tmp_sbend = temp_layout.create_cell("SBEND_TMP")
             access_trace = []
             access_length = draw_sbend(tmp_sbend, temp_layer_index, w, r, x1, r + halfLs + 2 * sep, trace=access_trace) * dbu
             sbend_region = pya.Region(tmp_sbend.begin_shapes_rec(temp_layer_index))
 
-            # バス導波路
+            # Bus waveguide.
             if self.with_bus_waveguide:
                 self.cell.shapes(self.layer).insert(
                     pya.Box.from_dbox(pya.DBox(-x1, -r - 2 * sep - halfLs - w / 2, x1, -r - 2 * sep - halfLs + w / 2))
                 )
                 for trans in [
-                    pya.ICplxTrans(1.0,   0, True,  0, 0),    # 右側(X反転)
-                    pya.ICplxTrans(1.0, 180, False, 0, 0),    # 左側(180°)
+                    pya.ICplxTrans(1.0,   0, True,  0, 0),    # Right side, mirrored across the x axis.
+                    pya.ICplxTrans(1.0, 180, False, 0, 0),    # Left side, rotated by 180 degrees.
                 ]:
                     self.cell.shapes(self.layer).insert(sbend_region.transformed(trans))
 
-            # ドロップ導波路
+            # Drop waveguide.
             if self.with_drop_waveguide:
                 self.cell.shapes(self.layer).insert(
                     pya.Box.from_dbox(pya.DBox(-x1, r + 2 * sep + halfLs - w / 2, x1, r + 2 * sep + halfLs + w / 2))
                 )
                 for trans in [
-                    pya.ICplxTrans(1.0,   0, False, 0, 0),    # 右側(そのまま)
-                    pya.ICplxTrans(1.0, 180, True,  0, 0),    # 左側(180°+X反転)
+                    pya.ICplxTrans(1.0,   0, False, 0, 0),    # Right side, original orientation.
+                    pya.ICplxTrans(1.0, 180, True,  0, 0),    # Left side, mirrored across the x axis and rotated by 180 degrees.
                 ]:
                     self.cell.shapes(self.layer).insert(sbend_region.transformed(trans))
 
-            # --- ポート配置 ---
+            # Place ports.
             if self.ports and self.layer in PORT_LAYER_MAP:
                 dx = 2 * r * (math.cos(-math.pi / 4) - math.cos(-math.pi / 2))
                 dy = 2 * r * (math.sin(-math.pi / 4) - math.sin(-math.pi / 2)) + halfLs
@@ -1705,8 +1705,8 @@ def register_pcells(layout, process, layers, defaults):
 
     class WG_BraggGrating(pya.PCellDeclarationHelper):
         """
-        導波路レイヤのみで直接描画する Bragg Grating
-        入出力に直線導波路とテーパーを追加
+        Bragg grating drawn directly on the waveguide layer.
+        Straight waveguides and tapers at the input and output.
         """
         def __init__(self):
             super().__init__()
@@ -1852,7 +1852,7 @@ def register_pcells(layout, process, layers, defaults):
 
     class WG_StraightRib(pya.PCellDeclarationHelper):
         """
-        リブ導波路
+        Rib waveguide.
         """
         def __init__(self):
             super().__init__()
@@ -1878,7 +1878,7 @@ def register_pcells(layout, process, layers, defaults):
             self.cell.shapes(self.slab_layer).insert(pya.Box.from_dbox(pya.DBox(-1000, -w_core / 2, l + 1000, - w_slab)))
             self.cell.shapes(self.slab_layer).insert(pya.Box.from_dbox(pya.DBox(-1000, w_core / 2, l + 1000,  + w_slab)))
 
-            # ポート
+            # Ports.
             if self.ports and self.core_layer in PORT_LAYER_MAP:
                 add_port(self.cell, "1", pya.DPoint(0, 0), 180, self.core_width, layers["system.text"], PORT_LAYER_MAP[self.core_layer])
                 add_port(self.cell, "2", pya.DPoint(self.length, 0), 0, self.core_width, layers["system.text"], PORT_LAYER_MAP[self.core_layer])
@@ -1889,7 +1889,7 @@ def register_pcells(layout, process, layers, defaults):
 
     class Elec_PNContact(pya.PCellDeclarationHelper):
         """
-        PN用直線コンタクト
+        Straight contact for a PN junction.
         """
         def __init__(self):
             super().__init__()
@@ -1908,16 +1908,16 @@ def register_pcells(layout, process, layers, defaults):
             l = self.length / dbu
             w = self.width / dbu
 
-            # コンタクト層
+            # Contact layer.
             self.cell.shapes(self.layout.layer(layers["WG_CONT.core"])).insert(pya.Box(0, -w / 2, l, w / 2))
 
-            # メタル層
+            # Metal layer.
             self.cell.shapes(self.layout.layer(layers["MET0.core"])).insert(pya.Box(-1000, -w / 2 - 1000, l + 1000, w / 2 + 1000))
 
 
     class Elec_Resistor(pya.PCellDeclarationHelper):
         """
-        抵抗器
+        Resistor.
         """
         def __init__(self):
             super().__init__()
@@ -1936,10 +1936,10 @@ def register_pcells(layout, process, layers, defaults):
             l = self.length / dbu
             w = self.width / dbu
 
-            # 定数定義
-            cont_w = 5000         # コンタクト幅
-            cont_h = 5000         # コンタクト高さ
-            margin = 3000         # コンタクト-抵抗の余白
+            # Constants.
+            cont_w = 5000         # Contact width.
+            cont_h = 5000         # Contact height.
+            margin = 3000         # Margin between the contact and resistor.
             cont_pitch = cont_h + margin
             min_width = max(w, cont_pitch)
 
@@ -1947,18 +1947,18 @@ def register_pcells(layout, process, layers, defaults):
             cont_layer = self.layout.layer(layers["RES_CONT.core"])
             al_layer   = self.layout.layer(layers["MET0.core"])
 
-            # TIN1 本体
+            # TIN1 body.
             self.cell.shapes(tin1_layer).insert(pya.Box(0, -w / 2, l, w / 2))
 
-            # TIN1 両端
+            # Both ends of TIN1.
             self.cell.shapes(tin1_layer).insert(pya.Box(-cont_w - margin, -min_width / 2, 0, min_width / 2))
             self.cell.shapes(tin1_layer).insert(pya.Box(l, -min_width / 2, l + cont_w + margin, min_width / 2))
 
-            # アルミ層
+            # Aluminum layer.
             self.cell.shapes(al_layer).insert(pya.Box(-cont_w - margin, -min_width / 2, 0, min_width / 2))
             self.cell.shapes(al_layer).insert(pya.Box(l, -min_width / 2, l + cont_w + margin, min_width / 2))
 
-            # コンタクト
+            # Contacts.
             n_cont = int(w // cont_pitch) if w >= min_width else 1
             y0 = - (n_cont - 1) * cont_pitch / 2
 
@@ -1970,7 +1970,7 @@ def register_pcells(layout, process, layers, defaults):
 
     class Elec_CoplanarLine(pya.PCellDeclarationHelper):
         """
-        コプレーナ線路
+        Coplanar transmission line.
         """
         def __init__(self):
             super().__init__()
@@ -1994,13 +1994,13 @@ def register_pcells(layout, process, layers, defaults):
             d = self.distance / dbu
             gw = self.gnd_width / dbu
 
-            # 中央の信号線
+            # Center signal line.
             self.cell.shapes(self.layout.layer(layers["MET0.core"])).insert(pya.Box(0, -w / 2, l, w / 2))
 
-            # 上側 GND
+            # Upper ground.
             self.cell.shapes(self.layout.layer(layers["MET0.core"])).insert(pya.Box(0, w / 2 + d, l, w / 2 + d + gw))
 
-            # 下側 GND
+            # Lower ground.
             self.cell.shapes(self.layout.layer(layers["MET0.core"])).insert(pya.Box(0, -w / 2 - d - gw, l, -w / 2 - d))
 
             # No Dummy
@@ -2011,7 +2011,7 @@ def register_pcells(layout, process, layers, defaults):
     class Elec_PadArray(pya.PCellDeclarationHelper):
         def __init__(self):
             super().__init__()
-            # パラメータ
+            # Parameters.
             self.param("pad_width",  self.TypeDouble, "Pad Width (um)",  default=90.0)
             self.param("pad_length", self.TypeDouble, "Pad Length (um)", default=90.0)
             self.param("pitch",      self.TypeDouble, "Pad Pitch (um)",  default=100.0)
@@ -2038,7 +2038,7 @@ def register_pcells(layout, process, layers, defaults):
 
             for i in range(n):
                 y = i * p
-                # x方向は原点を中心に配置
+                # Center the array on the x origin.
                 x1 = -l/2
                 x2 =  l/2
                 y1 = y
@@ -2046,10 +2046,10 @@ def register_pcells(layout, process, layers, defaults):
 
                 box = pya.Box(int(x1), int(y1), int(x2), int(y2))
 
-                # Metal矩形
+                # Metal rectangle.
                 self.cell.shapes(metal_lyr).insert(box)
 
-                # PAD開口（マージン分だけ縮める）
+                # Pad opening, inset by the margin.
                 pad_region = pya.Region(box).sized(-margin)
                 self.cell.shapes(pad_lyr).insert(pad_region)
 
@@ -2057,7 +2057,7 @@ def register_pcells(layout, process, layers, defaults):
     class Elec_PadArrayOctagon(pya.PCellDeclarationHelper):
         def __init__(self):
             super().__init__()
-            # パラメータ
+            # Parameters.
             self.param("pad_width",  self.TypeDouble, "Pad Width (um)",  default=100.0)
             self.param("pad_length", self.TypeDouble, "Pad Length (um)", default=100.0)
             self.param("pitch",      self.TypeDouble, "Pad Pitch (um)",  default=150.0)
@@ -2082,7 +2082,7 @@ def register_pcells(layout, process, layers, defaults):
             metal_lyr = self.layout.layer(self.metal_layer)
             pad_lyr   = self.layout.layer(self.pad_layer)
 
-            cut = min(w, l) * 0.2  # 角落としの量（全体の20%を目安）
+            cut = min(w, l) * 0.2  # Corner cut, set to 20% of the smaller dimension.
 
             for i in range(n):
                 y = i * p
@@ -2091,7 +2091,7 @@ def register_pcells(layout, process, layers, defaults):
                 y1 = y
                 y2 = y + w
 
-                # 8角形の座標（長方形から角をcutした形）
+                # Octagon vertices: a rectangle with clipped corners.
                 pts = [
                     pya.Point(int(x1 + cut), int(y1)),
                     pya.Point(int(x2 - cut), int(y1)),
@@ -2105,10 +2105,10 @@ def register_pcells(layout, process, layers, defaults):
 
                 poly = pya.Polygon(pts)
 
-                # Metal 8角形
+                # Metal octagon.
                 self.cell.shapes(metal_lyr).insert(poly)
 
-                # PAD開口（マージン分だけ縮める）
+                # Pad opening, inset by the margin.
                 pad_region = pya.Region(poly).sized(-margin)
                 self.cell.shapes(pad_lyr).insert(pad_region)
 
@@ -2151,7 +2151,7 @@ def register_pcells(layout, process, layers, defaults):
             y_gnd_upper = pitch
             y_gnd_lower = -pitch
 
-            # === Pad 部（Metal） ===
+            # Metal pad.
             sig_box = pya.Box(0, y_sig - sig_pad_size / 2, pad_len, y_sig + sig_pad_size / 2)
             gnd_low_box = pya.Box(0, y_gnd_lower - gnd_pad_size / 2, pad_len, y_gnd_lower + gnd_pad_size / 2)
             gnd_up_box  = pya.Box(0, y_gnd_upper - gnd_pad_size / 2, pad_len, y_gnd_upper + gnd_pad_size / 2)
@@ -2160,13 +2160,13 @@ def register_pcells(layout, process, layers, defaults):
             self.cell.shapes(metal_lyr).insert(gnd_low_box)
             self.cell.shapes(metal_lyr).insert(gnd_up_box)
 
-            # === Pad 開口部（Metalより小さく） ===
+            # Pad opening, inset from the metal pad.
             self.cell.shapes(pad_lyr).insert(pya.Region(sig_box).sized(-margin))
             self.cell.shapes(pad_lyr).insert(pya.Region(gnd_low_box).sized(-margin))
             self.cell.shapes(pad_lyr).insert(pya.Region(gnd_up_box).sized(-margin))
 
 
-            # === Taper 部（Metal のみ） ===
+            # Metal taper.
             self.cell.shapes(metal_lyr).insert(
                 pya.Polygon([
                     pya.Point(int(pad_len), int(y_sig - sig_pad_size / 2)),
@@ -2205,9 +2205,9 @@ def register_pcells(layout, process, layers, defaults):
             self.param("gnd_width", self.TypeDouble, "Ground Width (um)", default=50)
             self.param("taper_length", self.TypeDouble, "Taper Length (um)", default=100)
             self.param("num_points", self.TypeInt, "Number of points", default=32)
-            self.param("pad_opening_margin", self.TypeDouble, "Pad Opening Margin (um)", default=2)  # ★追加
+            self.param("pad_opening_margin", self.TypeDouble, "Pad Opening Margin (um)", default=2)  # Pad opening margin.
             self.param("metal_layer", self.TypeLayer, "Metal Layer", default=layers["MET0.core"])
-            self.param("pad_layer", self.TypeLayer, "Pad Opening Layer", default=layers["PAD.core"])         # ★追加
+            self.param("pad_layer", self.TypeLayer, "Pad Opening Layer", default=layers["PAD.core"])         # Pad opening layer.
 
         def display_text_impl(self):
             return "GSGPad_S"
@@ -2233,7 +2233,7 @@ def register_pcells(layout, process, layers, defaults):
             y_gnd_upper = pitch
             y_gnd_lower = -pitch
 
-            # === Pad 部（Metal） ===
+            # Metal pad.
             sig_box = pya.Box(0, y_sig - sig_pad_size / 2, pad_len, y_sig + sig_pad_size / 2)
             gnd_low_box = pya.Box(0, y_gnd_lower - gnd_pad_size / 2, pad_len, y_gnd_lower + gnd_pad_size / 2)
             gnd_up_box  = pya.Box(0, y_gnd_upper - gnd_pad_size / 2, pad_len, y_gnd_upper + gnd_pad_size / 2)
@@ -2242,12 +2242,12 @@ def register_pcells(layout, process, layers, defaults):
             self.cell.shapes(metal_lyr).insert(gnd_low_box)
             self.cell.shapes(metal_lyr).insert(gnd_up_box)
 
-            # === Pad 開口部（Metalより小さく） ===
+            # Pad opening, inset from the metal pad.
             self.cell.shapes(pad_lyr).insert(pya.Region(sig_box).sized(-margin))
             self.cell.shapes(pad_lyr).insert(pya.Region(gnd_low_box).sized(-margin))
             self.cell.shapes(pad_lyr).insert(pya.Region(gnd_up_box).sized(-margin))
 
-            # === S字テーパ関数 ===
+            # S-shaped taper function.
             def draw_s_taper_polygon(x0, x1, y0_top, y1_top, y0_bot, y1_bot):
                 pts = []
                 for i in range(num_pts + 1):
@@ -2295,7 +2295,7 @@ def register_pcells(layout, process, layers, defaults):
 
     class MARK_GlobalArea(pya.PCellDeclarationHelper):
         """
-        EB用グローバル領域
+        Global area for electron-beam lithography.
         """
         def __init__(self):
             super().__init__()
@@ -2304,7 +2304,7 @@ def register_pcells(layout, process, layers, defaults):
             self.param("length", self.TypeDouble, "Length (um)", default=5000.0)
             self.param("layer", self.TypeLayer, "Layer", default=layers["MET0.core"])
 
-            # オン/オフ用パラメータ
+            # Enable/disable parameters.
             self.param("with_eb_marks", self.TypeBoolean, "EB Marks", default=True)
             self.param("with_ml_marks", self.TypeBoolean, "Maskless Marks", default=True)
 
@@ -2323,7 +2323,7 @@ def register_pcells(layout, process, layers, defaults):
             l_ml = 250.0 / dbu
             margin_ml = 250.0 / dbu
 
-            # 露光領域ガイドライン
+            # Exposure area guides.
             self.cell.shapes(self.layout.layer(layers["system.floor"])).insert(
                 pya.Box.from_dbox(pya.DBox(-w/2, -l/2, w/2, l/2))
             )
@@ -2334,7 +2334,7 @@ def register_pcells(layout, process, layers, defaults):
                 pya.Box.from_dbox(pya.DBox(-w/2, -l/2, 0, 0))
             )
 
-            # EB用グローバルマーク
+            # Global marks for electron-beam lithography.
             if self.with_eb_marks:
                 # P
                 draw_cross_mark(self.cell, self.layer, pya.DPoint(-w/2 + margin, 0), length=l_mk, width=w_mk)
@@ -2356,7 +2356,7 @@ def register_pcells(layout, process, layers, defaults):
                 draw_cross_mark(self.cell, self.layer, pya.DPoint(l_mk, -l/2 + margin), length=l_mk, width=w_mk)
                 draw_cross_mark(self.cell, self.layer, pya.DPoint(-l_mk, -l/2 + margin), length=l_mk, width=w_mk)
 
-            # マスクレス用グローバルマーク
+            # Global marks for maskless lithography.
             if self.with_ml_marks:
                 draw_cross_mark(self.cell, self.layer, pya.DPoint(-w/2 + margin + margin_ml, 0), length=l_ml, width=w_ml)
                 draw_cross_mark(self.cell, self.layer, pya.DPoint(w/2 - margin - margin_ml, 0), length=l_ml, width=w_ml)
@@ -2370,7 +2370,7 @@ def register_pcells(layout, process, layers, defaults):
 
     class MARK_ChipArea(pya.PCellDeclarationHelper):
         """
-        EB用チップ領域
+        Chip area for electron-beam lithography.
         """
         def __init__(self):
             super().__init__()
@@ -2392,12 +2392,12 @@ def register_pcells(layout, process, layers, defaults):
             margin = 100.0 / dbu
             prohibit = 70.0 / dbu
 
-            # チップ領域ガイドライン
+            # Chip area guides.
             self.cell.shapes(self.layout.layer(layers["system.floor"])).insert(pya.Box.from_dbox(pya.DBox(-w / 2, -l / 2, w / 2, l / 2)))
             self.cell.shapes(self.layout.layer(layers["system.floor"])).insert(pya.Box.from_dbox(pya.DBox(0, 0, w / 2, l / 2)))
             self.cell.shapes(self.layout.layer(layers["system.floor"])).insert(pya.Box.from_dbox(pya.DBox(-w / 2, -l / 2, 0, 0)))
 
-            # チップマーク
+            # Chip marks.
             draw_cross_mark(self.cell, self.layer, pya.DPoint(-w / 2 + margin, l / 2 - margin), length=l_mk, width=w_mk)
             draw_cross_mark(self.cell, self.layer, pya.DPoint(-w / 2 + margin, l / 2 - margin - l_mk), length=l_mk, width=w_mk)
             draw_cross_mark(self.cell, self.layer, pya.DPoint(-w / 2 + margin + l_mk, l / 2 - margin), length=l_mk, width=w_mk)
@@ -2421,7 +2421,7 @@ def register_pcells(layout, process, layers, defaults):
 
     class TEST_BarArray(pya.PCellDeclarationHelper):
         """
-        汎用周期バー構造（左下を原点）
+        General periodic bar structure with its origin at the lower left.
         """
         def __init__(self):
             super().__init__()
@@ -2461,9 +2461,9 @@ def register_pcells(layout, process, layers, defaults):
     class Elec_InterdigitCap(pya.PCellDeclarationHelper):
         """
         Interdigital Capacitor
-        bar_width / space / n_period / length を TEST_BarArray と同様に用い、
-        偶奇で左右電極に割り当てつつ、上下のバスで接続する。
-        左下を原点とする。
+        Use bar_width, space, n_period, and length as in TEST_BarArray.
+        Alternate fingers between the electrodes connected to the lower and upper buses.
+        The origin is at the lower left.
         """
         def __init__(self):
             super().__init__()
@@ -2496,37 +2496,37 @@ def register_pcells(layout, process, layers, defaults):
             x0 = - total_w / 2
             y0 = bw            
 
-            # 下側バス
+            # Lower bus.
             self.cell.shapes(self.layout.layer(self.layer)).insert(
                 pya.Box.from_dbox(pya.DBox(x0, y0 - bw, x0 + total_w, y0))
             )
 
-            # 上側バス
+            # Upper bus.
             self.cell.shapes(self.layout.layer(self.layer)).insert(
                 pya.Box.from_dbox(pya.DBox(x0, y0 + L_act + 2 * lead, x0 + total_w, y0 + L_act + 2 * lead + bw))
             )
 
-            # フィンガ
+            # Fingers.
             for i in range(N):
                 x1 = x0 + i * pitch
                 x2 = x1 + fw
 
                 if i % 2 == 0:
-                    # 偶数インデックス
+                    # Even index.
                     self.cell.shapes(self.layout.layer(self.layer)).insert(
                         pya.Box.from_dbox(pya.DBox(x1, y0, x2, y0 + lead + L_act))
                     )
                 else:
-                    # 奇数インデックス
+                    # Odd index.
                     self.cell.shapes(self.layout.layer(self.layer)).insert(
                         pya.Box.from_dbox(pya.DBox(x1, y0 + lead, x2, y0 + lead + L_act + lead))
                     )
 
 
-    # グレーティングカプラ
+    # Grating couplers.
     layout.register_pcell("GC_Focusing", GC_Focusing())
     layout.register_pcell("GC_Focusing_Elliptic", GC_Focusing_Elliptic())
-    # Waveguide系
+    # Waveguides.
     layout.register_pcell("WG_Straight", WG_Straight())
     layout.register_pcell("WG_Taper", WG_Taper())
     layout.register_pcell("WG_TaperExp", WG_TaperExp())
@@ -2543,7 +2543,7 @@ def register_pcells(layout, process, layers, defaults):
     layout.register_pcell("WG_Cross", WG_Cross())
     layout.register_pcell("WG_BraggGrating", WG_BraggGrating())
     layout.register_pcell("WG_StraightRib", WG_StraightRib())
-    # 電気系
+    # Electrical components.
     layout.register_pcell("Elec_Resistor", Elec_Resistor())
     layout.register_pcell("Elec_CoplanarLine", Elec_CoplanarLine())
     layout.register_pcell("Elec_PNContact", Elec_PNContact())
@@ -2552,7 +2552,7 @@ def register_pcells(layout, process, layers, defaults):
     layout.register_pcell("Elec_GSGPad", Elec_GSGPad())
     layout.register_pcell("Elec_GSGPad_S", Elec_GSGPad_S())
     layout.register_pcell("Elec_InterdigitCap", Elec_InterdigitCap())
-    # マーク
+    # Marks.
     layout.register_pcell("MARK_GlobalArea", MARK_GlobalArea())
     layout.register_pcell("MARK_ChipArea", MARK_ChipArea())
     layout.register_pcell("TEST_BarArray", TEST_BarArray())
