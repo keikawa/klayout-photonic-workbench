@@ -441,7 +441,7 @@ class RoutingToolbar:
     @staticmethod
     def route_mode(runtime):
         value = pya.Application.instance().get_config(runtime.definition.setting_key('routing_mode'))
-        return value if value in ROUTE_MODES else 'shortest'
+        return value if value in ROUTE_MODES else 'manhattan'
 
     @staticmethod
     def route_clearance(runtime):

@@ -22,6 +22,21 @@ try:
     assert "photonic_workbench" in sys.modules, "Package did not auto-load"
     import photonic_workbench as pwb
     report.update(pwb.environment_info())
+    initial_runtime = pwb.runtime.current_runtime()
+    mode_key = initial_runtime.definition.setting_key('routing_mode')
+    toolbar = pwb._routing_toolbar
+    assert not app.get_config(mode_key), 'Fresh install already has a saved mode'
+    assert toolbar.route_mode(initial_runtime) == 'manhattan'
+    toolbar.refresh()
+    assert toolbar.mode_selector.currentText == 'Manhattan'
+    for mode in ('shortest', 'manhattan'):
+        app.set_config(mode_key, mode)
+        toolbar.refresh()
+        assert toolbar.route_mode(initial_runtime) == mode
+        assert toolbar.mode_selector.currentText == mode.title()
+    app.set_config(mode_key, '')
+    toolbar.refresh()
+    report['initial_routing_mode'] = 'manhattan'
     expected_package = Path(os.environ["PWB_EXPECT_PACKAGE"]).resolve()
     assert Path(pwb.__file__).resolve().is_relative_to(expected_package)
     libraries = list(pya.Library.library_names())
@@ -88,6 +103,8 @@ try:
     report['partial_properties'] = check_partial_properties()
     from check_follow_modes import check_follow_modes
     report['follow_modes'] = check_follow_modes()
+    # The next process must retain an explicit choice over the new default.
+    app.set_config(mode_key, 'shortest')
     app.set_config("photonic-workbench-environment-check", "passed")
     app.write_config(str(expected_home / "klayoutrc"))
     report["status"] = "passed"

@@ -12,6 +12,9 @@ assert app.main_window().menu().is_valid(pwb.MENU_PATH), 'Workbench initializati
 for name in ('route', 'measure', 'check', 'extract'):
     assert app.main_window().menu().is_valid('@toolbar.photonic_workbench_' + name), name
 assert {'GeneralPhotonics_PCells', 'GeneralPhotonics_Routing'} <= set(pya.Library.library_names())
+assert pwb._routing_toolbar.route_mode(pwb.runtime.current_runtime()) == 'shortest'
+pwb._routing_toolbar.refresh()
+assert pwb._routing_toolbar.mode_selector.currentText == 'Shortest'
 layout = pya.Layout()
 cell = layout.create_cell('WG_Straight', 'GeneralPhotonics_PCells', {'length': 20.})
 assert cell is not None and not cell.bbox().empty()
