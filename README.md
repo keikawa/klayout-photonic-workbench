@@ -17,7 +17,7 @@ The bundled **General Photonics** PDK includes waveguides, couplers, ring resona
 On Windows, the default location is:
 
 ```text
-%USERPROFILE%/KLayout/salt/klayout-photonic-workbench/grain.xml
+%USERPROFILE%/KLayout/salt/KLayout-Photonic-Workbench/grain.xml
 ```
 
 ## Getting started

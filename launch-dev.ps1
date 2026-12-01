@@ -16,7 +16,7 @@ New-Item -ItemType Directory -Path $pwbHome -Force | Out-Null
 if ($Packaged) {
     $pwbSalt = Join-Path $pwbHome 'salt'
     New-Item -ItemType Directory -Path $pwbSalt -Force | Out-Null
-    $pwbPackage = Join-Path $pwbSalt 'klayout-photonic-workbench'
+    $pwbPackage = Join-Path $pwbSalt 'KLayout-Photonic-Workbench'
     # Package source files only: stale bytecode can contain removed recipes.
     $pwbSource = Join-Path $pwbRoot 'package'
     foreach ($pwbFile in Get-ChildItem -LiteralPath $pwbSource -Recurse -File) {

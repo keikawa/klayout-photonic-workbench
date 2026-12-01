@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <salt-grain>
- <name>klayout-photonic-workbench</name>
+ <name>KLayout-Photonic-Workbench</name>
  <version>0.23.6</version>
  <title>KLayout Photonic Workbench</title>
  <doc>Photonic layout workbench with the General Photonics PDK.</doc>
