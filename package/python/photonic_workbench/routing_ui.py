@@ -131,6 +131,8 @@ class RouteTool(pya.Plugin):
 
     def activated(self):
         self.owner.toolbar.show()
+        # Drawing uses new-route settings, not a previously selected route.
+        self.canvas.object_selection = []
         self.active = True
         self.owner.refresh()
         self.clear_connection()

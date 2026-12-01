@@ -351,6 +351,7 @@ def check_path_length(output):
             check_traces(rt.extractor.netlist(restored,restored.cell(cell.name)))
     pwb.install()
     assert list(mw.menu().items("@toolbar")).count("@toolbar.photonic_workbench_measure")==1
+    assert mw.menu().action("@toolbar.photonic_workbench_measure").title.strip() == "Length"
     return dict(status="passed",physical_length_um=expected,branched_lengths_um=lengths,component_reference_um=mmi_length,
                 native_clicks=True,coincident_joint=True,hierarchy_array_scale=True,selected_port_pair_highlight=True,waveguide_centerlines=True,
                 waveguide_trace_cells=[cell.name for cell in waveguide_cells],

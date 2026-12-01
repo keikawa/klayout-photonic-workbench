@@ -26,10 +26,24 @@ def check_route_editing(output):
         else: raise AssertionError('Invalid strict route geometry accepted')
     result['shared_bend_geometry']='passed'
     scene=RoutingScene(pya.Region(),.001,.5,5,[((0,0),270),((12,-4),180)])
-    route=scene.plan((0,0),270,(12,-4),180,'manhattan')
+    # This tight connection previously silently switched Manhattan to Shortest.
+    # An unavailable Manhattan route must be rejected, not change the mode.
+    from unittest.mock import patch
+    with patch('photonic_workbench.route_geometry.circular_routes',
+               side_effect=AssertionError('Manhattan switched to Shortest')):
+        try:
+            route=scene.plan((0,0),270,(12,-4),180,'manhattan')
+        except ValueError:
+            pass
+        else:
+            assert scene.clear(route,True)
+            assert all(abs(p[0]-q[0])<1e-8 or abs(p[1]-q[1])<1e-8
+                       for p,q in zip(route.points,route.points[1:]))
+    route=scene.plan((0,0),270,(12,-4),180,'shortest')
     assert abs(route.length-14.930708764879435)<1e-8
     assert simple_line(centerline(route.points,5)[0])
     result['reported_self_crossing_um']=route.length
+    result['manhattan_no_silent_mode_switch']='passed'
     obstruction=pya.Region(pya.DBox(-20,-.5,2,.5).to_itype(.001))
     scene=RoutingScene(obstruction,.001,.5,5,[((0,6),90),((0,-6),270)])
     route=scene.plan((0,6),90,(0,-6),270,'manhattan')

@@ -103,4 +103,38 @@ def check_route_properties(output):
     view.max_hier()
     pya.QApplication.processEvents()
     mw.grab().save(str(output / 'route-properties.png'))
-    return dict(status='passed', selection_types=True, isolated_instance=True, defaults_unchanged=True, layer_family=True, undo_redo=True, invalid_radius_rejected=True)
+    # A selected route must not make the drawing toolbar display a mode
+    # different from the one used for new previews and committed geometry.
+    from photonic_workbench.route_planner import plan_route
+    app=pya.Application.instance()
+    previous_mode=tb.route_mode(rt)
+    app.set_config(rt.definition.setting_key('routing_mode'),'shortest')
+    select(a)
+    tb.mode_selector.setCurrentIndex(ROUTE_MODES.index('manhattan'))
+    assert tb.route_mode(rt)=='shortest'
+    component=ly.create_cell('WG_Straight',rt.definition.component_library,
+                            {'length':10.,'width':.5})
+    top.insert(pya.DCellInstArray(component.cell_index(),pya.DTrans(0,False,100,100)))
+    top.insert(pya.DCellInstArray(component.cell_index(),pya.DTrans(0,False,140,120)))
+    view.zoom_box(pya.DBox(90,90,160,140))
+    tb.connect()
+    assert not view.object_selection and tb.scope.text=='New route'
+    assert ROUTE_MODES[tb.mode_selector.currentIndex]=='shortest'
+    tool=tb.active_plugin()
+    tool.mouse_click_event(pya.DPoint(110,100),pya.ButtonState.LeftButton,True)
+    tool.mouse_moved_event(pya.DPoint(140,120),0,True)
+    assert tool.route is not None
+    shortest=tool.route.points
+    tb.mode_selector.setCurrentIndex(ROUTE_MODES.index('manhattan'))
+    expected=plan_route((110.,100.),0.,(140.,120.),180.,default,mode='manhattan')
+    assert tb.route_mode(rt)=='manhattan' and tool.route.points==expected.points
+    assert tool.route.points!=shortest
+    tool.mouse_click_event(pya.DPoint(140,120),pya.ButtonState.LeftButton,True)
+    added=next(i for i in top.each_inst() if route_links.record(i).get('ends'))
+    assert route_links.record(added)['mode']=='manhattan'
+    points=tuple((p.x,p.y) for p in added.pcell_parameters_by_name()['path_obj'].each_point())
+    assert points==expected.points
+    view.switch_mode('select')
+    app.set_config(rt.definition.setting_key('routing_mode'),previous_mode)
+    tb.refresh()
+    return dict(status='passed', drawing_mode_matches_toolbar=True, selection_types=True, isolated_instance=True, defaults_unchanged=True, layer_family=True, undo_redo=True, invalid_radius_rejected=True)

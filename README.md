@@ -26,7 +26,7 @@ On Windows, the default location is:
 2. Use **Instance** to place components from **GeneralPhotonics_PCells**.
 3. Select **Waveguide** in the toolbar, then click the start and end ports to connect them.
 
-Use **Path Length** to measure a connected path, **Check** to inspect connectivity, and **Extract** to export component lists and netlists.
+Use **Length** to measure a connected path, **Check** to inspect connectivity, and **Extract** to export component lists and netlists.
 
 ## License
 

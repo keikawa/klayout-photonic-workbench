@@ -218,7 +218,7 @@ class MeasureFactory(pya.PluginFactory):
     def __init__(self, owner):
         super().__init__()
         self.owner, self.plugins = owner, []
-        self.register(100001, MODE, "Path Length", str(Path(__file__).with_name("measure.svg")))
+        self.register(100001, MODE, "Length", str(Path(__file__).with_name("measure.svg")))
 
     def create_plugin(self, manager, dispatcher, view):
         tool = MeasureTool(self.owner, view)

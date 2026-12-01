@@ -235,7 +235,7 @@ class RoutingScene:
             if candidates: result=candidates[0]
             else: result=None
         else: result=None
-        if result is None:
+        if result is None and mode == 'shortest':
             # Families are ordered by length: later candidates cannot improve
             # the first legal route, and often contain costly loops.
             result=next((r for r in circular_routes(start,a,end,b,self.radius) if clear(r,True)),None)
