@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<klayout-macro>
+ <description>KLayout Photonic Workbench startup</description>
+ <version>0.23.0</version>
+ <category>pymacros</category>
+ <autorun>true</autorun>
+ <autorun-early>false</autorun-early>
+ <show-in-menu>false</show-in-menu>
+ <interpreter>python</interpreter>
+ <text># SPDX-License-Identifier: MPL-2.0
+from photonic_workbench import install
+install()
+</text>
+</klayout-macro>

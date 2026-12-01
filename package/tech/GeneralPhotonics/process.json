@@ -1,0 +1,25 @@
+{
+  "schema_version": 3,
+  "id": "general-photonics",
+  "version": "2",
+  "layers": {
+    "WG0": {"type": "waveguide", "layer": 0},
+    "WG1": {"type": "waveguide", "layer": 1},
+    "WG2": {"type": "waveguide", "layer": 2},
+    "WG3": {"type": "waveguide", "layer": 3},
+    "WG4": {"type": "waveguide", "layer": 4},
+    "N_LOW": {"type": "general", "layer": 10},
+    "N_MID": {"type": "general", "layer": 11},
+    "N_HIGH": {"type": "general", "layer": 12},
+    "P_LOW": {"type": "general", "layer": 13},
+    "P_MID": {"type": "general", "layer": 14},
+    "P_HIGH": {"type": "general", "layer": 15},
+    "RES_CONT": {"type": "general", "layer": 16},
+    "PAD": {"type": "general", "layer": 17},
+    "RES": {"type": "general", "layer": 18},
+    "WG_CONT": {"type": "general", "layer": 19},
+    "MET0": {"type": "general", "layer": 20},
+    "MET1": {"type": "general", "layer": 21},
+    "MET2": {"type": "general", "layer": 22}
+  }
+}

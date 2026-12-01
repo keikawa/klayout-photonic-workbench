@@ -1,0 +1,9 @@
+{
+  "schema_version": 4,
+  "process": "process.json",
+  "pcells": "pcells.py",
+  "waveguide_defaults": {
+    "width_um": 0.5,
+    "bend_radius_um": 5.0
+  }
+}
