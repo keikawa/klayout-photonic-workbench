@@ -159,8 +159,36 @@ def check_routing(output):
     assert 'time limit' in toolbar.status.text
     assert saved == [(i.cell_index, i.prop_id) for i in top.each_inst()]
     assert not view.is_transacting() and tool.route is None
+    assert tool.preview_error and 'time limit' in tool.preview_error[1]
+    assert len(tool.preview_markers) == 2
     tool.clear_connection()
+    assert tool.preview_error is None and not tool.preview_markers
     result['timed_out_click_unchanged']='passed'
+    # Hover failures are visible before a click and cached at the snapped port.
+    tool.update_preview(pya.DPoint(10,0))
+    tool.start = tool.end
+    with patch('photonic_workbench.routing_ui.RoutingScene.plan',
+               side_effect=ValueError('No non-crossing route found at this radius.')) as planner:
+        tool.mouse_moved_event(pya.DPoint(30,1),0,True)
+        assert tool.preview_error and tool.preview_error[0] == pya.DPoint(30,1)
+        assert tool.path is None and tool.end is None
+        for x in (30.01,30.02,30.):
+            tool.mouse_moved_event(pya.DPoint(x,1),0,True)
+        assert planner.call_count == 1
+    tool.mouse_moved_event(pya.DPoint(20,10),0,True)
+    assert tool.preview_error is None
+    tool.mouse_moved_event(pya.DPoint(30,1),0,True)
+    assert tool.path is not None and tool.preview_error is None
+    duplicate = top.insert(pya.DCellInstArray(component.cell_index(), pya.DTrans(30.,1.)))
+    tool.mouse_moved_event(pya.DPoint(30,1),0,True)
+    assert tool.preview_error and 'Overlapping' in tool.preview_error[1]
+    assert tool.path is None
+    duplicate.delete()
+    tool.mouse_moved_event(pya.DPoint(30,1),0,True)
+    assert tool.path is not None and tool.preview_error is None
+    tool.clear_connection()
+    assert saved == [(i.cell_index, i.prop_id) for i in top.each_inst()]
+    result['hover_error_feedback']='passed'
     before = layout.cells(), len(list(top.each_inst())), tuple(layout.layer_indexes())
     canvas = view.widget().findChild('canvas')
     def mouse(kind, x, y):

@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 import math
+import textwrap
 import pya
 from .layout_helpers import edit_transaction
 from .ports import read_ports
@@ -90,6 +91,7 @@ class RouteTool(pya.Plugin):
         self.last_position = None
         self.context_key = None
         self.preview_key = None
+        self.preview_error = None
         self._selection = self.owner.refresh
         view.on_selection_changed += self._selection
         self._changed = self.context_changed
@@ -119,6 +121,7 @@ class RouteTool(pya.Plugin):
 
     def clear_preview(self):
         self.preview_key = None
+        self.preview_error = None
         clear_markers(self.preview_markers)
         self.preview_layout = None
         self.route = self.path = self.end = None
@@ -154,6 +157,37 @@ class RouteTool(pya.Plugin):
         self.preview_key = None
         if self.active:
             self.show_ports()
+            if self.preview_error is not None:
+                self.show_preview_error(*self.preview_error)
+
+    def show_preview_error(self, position, message):
+        """Keep feedback at the snapped endpoint, without adding layout shapes."""
+        clear_markers(self.preview_markers)
+        self.route = self.path = self.end = None
+        self.preview_layout = None
+        self.preview_error = (position, message)
+        scale = screen_scale(self.canvas)
+        half = 7 / scale
+        add_marker(self.canvas, pya.DBox(position.x-half, position.y-half,
+                   position.x+half, position.y+half), 0xc04040, self.preview_markers)
+        # Use the inward-facing side near viewport edges. Text stays horizontal
+        # and uses KLayout's screen-sized font, independently of layout zoom.
+        box = self.canvas.box()
+        right = position.x <= box.center().x
+        above = position.y <= box.center().y
+        offset = 14 / scale
+        summary = textwrap.shorten(message.split('. ', 1)[0], width=60, placeholder='...')
+        label = pya.DText(summary, pya.DTrans(
+            position.x + (offset if right else -offset),
+            position.y + (offset if above else -offset)))
+        label.halign = 0 if right else 2
+        label.valign = 0 if above else 2
+        marker = pya.Marker(self.canvas)
+        marker.color = 0xc04040
+        marker.halo = 1
+        marker.text_frame_enabled = True
+        marker.set(label)
+        self.preview_markers.append(marker)
 
     def marker_box(self, port, context, color, pixels, markers):
         box_marker(context, pya.DPoint(*port.position), color, pixels, markers)
@@ -184,9 +218,21 @@ class RouteTool(pya.Plugin):
         return candidates[0]
 
     def update_preview(self, position, force=False):
+        self.preview_anchor = position
+        try:
+            self._update_preview(position, force)
+        except (ValueError, RuntimeError) as error:
+            self.show_preview_error(self.preview_anchor, str(error))
+            raise
+
+    def _update_preview(self, position, force=False):
         self.last_position = position
-        runtime, context = self.context()
-        endpoint = self.pick(position, context)
+        try:
+            runtime, context = self.context()
+            endpoint = self.pick(position, context)
+        except (ValueError, RuntimeError):
+            self.clear_preview()
+            raise
         # A snapped port is stationary even when the cursor moves over it.
         # Cache only this displayed preview; clicks always validate fresh geometry.
         def identity(port):
@@ -202,6 +248,7 @@ class RouteTool(pya.Plugin):
         if endpoint is None:
             self.say('Click an end port · Esc cancels' if self.start else 'Click a start port')
             return
+        self.preview_anchor = context['cell_view'].context_dtrans() * pya.DPoint(*endpoint.position)
         self.marker_box(endpoint, context, 0x008fba, 7, self.preview_markers)
         if endpoint.error:
             raise ValueError(endpoint.error)
