@@ -83,6 +83,8 @@ try:
     report["integrity"] = check_integrity(expected_home)
     from check_check_ui import check_check_ui
     report["connection_check"] = check_check_ui(expected_home)
+    from check_overlaps import check_overlaps
+    report['overlap_check'] = check_overlaps(expected_home)
     from check_component_api import check_component_api
     report["component_api"] = check_component_api()
     from check_technology import check_technology

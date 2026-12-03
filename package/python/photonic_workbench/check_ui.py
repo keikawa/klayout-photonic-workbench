@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MPL-2.0
-"""A manual connection check using the same extraction as the netlist exporter."""
+"""Manual port connectivity and inter-component core-overlap checks."""
 from urllib.parse import unquote
 import pya
 from .view_markers import clear_markers, add_marker
+from .overlap_check import component_overlaps
 
 
 CONNECTION_ISSUES = {
@@ -11,7 +12,7 @@ CONNECTION_ISSUES = {
     "ambiguous_connection": "Multiple connections",
     "self_connection": "Overlapping ports",
 }
-COLORS = {"mismatch": 0xc13e36, "open": 0x26728c, "unchecked": 0x777777}
+COLORS = {"mismatch": 0xc13e36, "overlap": 0xc17b12, "open": 0x26728c, "unchecked": 0x777777}
 
 
 def check_items(result):
@@ -43,7 +44,18 @@ def check_items(result):
                 items.append(dict(kind="open", title="Open port", refs=[key], component="",
                     points=[(port["center"]["x"], port["center"]["y"], port["width"])],
                     detail="Unconnected optical port"))
-    return sorted(items, key=lambda item: (list(COLORS).index(item["kind"]), item["refs"], item["component"]))
+    for overlap in result.get('overlaps', []):
+        items.append(dict(kind='overlap', title='Overlap', refs=[], component='', points=[],
+            components=overlap['components'], polygons=overlap['polygons'],
+            detail='Waveguide cores overlap on %d/%d. Review this placement.' % tuple(overlap['layer'])))
+    return sorted(items, key=lambda item: (list(COLORS).index(item["kind"]), item["refs"],
+                                          item.get('components', []), item["component"]))
+
+
+def check_result(runtime, context):
+    result = runtime.extractor.netlist(context['layout'], context['top_cell'])
+    result['overlaps'] = component_overlaps(context['layout'], result, runtime.definition.process.waveguides)
+    return result
 
 
 class CheckUI:
@@ -121,7 +133,7 @@ class CheckUI:
                 raise ValueError("Open a layout with a Workbench PDK.")
             view = context["layout_view"]
             view.switch_mode("select")
-            result = runtime.extractor.netlist(context["layout"], context["top_cell"])
+            result = check_result(runtime, context)
             self.items = check_items(result)
             self.context, self.result = context, result
             view.on_cellview_changed += self._changed
@@ -130,21 +142,23 @@ class CheckUI:
             counts = {kind: sum(i["kind"] == kind for i in self.items) for kind in COLORS}
             summary = "%d mismatch%s · %d open port%s" % (counts["mismatch"],
                 "" if counts["mismatch"] == 1 else "es", counts["open"], "" if counts["open"] == 1 else "s")
+            if counts['overlap']:
+                summary += ' · %d overlap%s' % (counts['overlap'], '' if counts['overlap'] == 1 else 's')
             if counts["unchecked"]:
                 summary += " · %d not checked" % counts["unchecked"]
-            elif not any(p["port_type"] == "optical" for c in result["components"] for p in c["ports"]):
+            elif not counts['overlap'] and not any(p["port_type"] == "optical" for c in result["components"] for p in c["ports"]):
                 summary = "No optical ports to check"
             self.summary.setText(summary)
             self.table.blockSignals(True)
             self.table.setRowCount(len(self.items))
             for row, item in enumerate(self.items):
                 refs = item["refs"]
-                paths = list(dict.fromkeys(ref[0] for ref in refs)) or [item["component"]]
+                paths = item.get('components') or list(dict.fromkeys(ref[0] for ref in refs)) or [item["component"]]
                 names = ", ".join(unquote(path.rsplit("/", 1)[-1]) for path in paths)
                 values = [item["title"], names, ", ".join(ref[1] for ref in refs)]
                 detail = item["detail"] + "\n" + "\n".join(p + " : " + n for p, n in refs)
                 if not refs:
-                    detail += item["component"]
+                    detail += '\n'.join(paths)
                 for column, value in enumerate(values):
                     cell = pya.QTableWidgetItem(value)
                     cell.setToolTip(detail)
@@ -153,7 +167,7 @@ class CheckUI:
                     self.table.setItem(row, column, cell)
             self.table.blockSignals(False)
             self.table.clearSelection()
-            self.all_button.setEnabled(any(item["points"] for item in self.items))
+            self.all_button.setEnabled(any(item["points"] or item.get('polygons') for item in self.items))
             self.draw(self.items, context)
         except (ValueError, RuntimeError) as error:
             self.invalidate()
@@ -182,7 +196,7 @@ class CheckUI:
                 return
             # Manual results are snapshots. Never navigate using stale port
             # positions after an intervening Move, PCell edit, Undo or Redo.
-            if runtime.extractor.netlist(context["layout"], context["top_cell"]) != self.result:
+            if check_result(runtime, context) != self.result:
                 self.invalidate()
                 return
             self.draw(self.items if row is None else [self.items[row]], context)
@@ -195,9 +209,16 @@ class CheckUI:
         view, transform = context["layout_view"], context["cell_view"].context_dtrans()
         total = pya.DBox()
         for item in items:
-            if not item["points"]:
-                continue
             bounds = pya.DBox()
+            for encoded in item.get('polygons', []):
+                polygon = transform * pya.DPolygon.from_s(encoded)
+                add_marker(view, polygon, COLORS[item['kind']], self.markers, 3)
+                bounds += polygon.bbox()
+            if item.get('polygons'):
+                total += bounds
+                continue
+            if not item['points']:
+                continue
             for x, y, width in item["points"]:
                 center = transform * pya.DPoint(x, y)
                 half = max(.5, width * transform.mag)
