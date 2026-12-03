@@ -106,19 +106,41 @@ def check_check_ui(output):
     assert len(ui.markers) == 1
     assert rt.extractor.netlist(ly, top) == snapshot and view.is_dirty() == dirty
 
-    # Results must never locate stale positions after an edit, undo or redo.
+    # Native edit commands retire results before the next canvas edit. Merely
+    # selecting or zooming keeps the results available for inspection.
+    menu = mw.menu()
+    menu.action("edit_menu.mode_menu.select").trigger()
+    view.zoom_box(view.box().enlarged(2))
+    pya.QApplication.processEvents()
+    assert ui.markers and ui.table.rowCount == 9
+    for mode in ("move", "partial", "path", "photonic_workbench_route"):
+        menu.action("edit_menu.mode_menu." + mode).trigger()
+        pya.QApplication.processEvents()
+        assert not ui.markers and ui.table.rowCount == 0, mode
+        assert not ui.all_button.isEnabled() and ui.summary.text == "Run Check again"
+        ui.run()
+        assert ui.markers and ui.table.rowCount == 9, ui.summary.text
+    menu.action("edit_menu.mode_menu.move").trigger()
     view.transaction("Move for check")
     moved.dtrans = pya.DTrans(0, False, 12.0, 0.0)
     view.commit()
     pya.QApplication.processEvents()
-    ui.all_button.click()
     assert not ui.markers and ui.table.rowCount == 0 and not ui.all_button.isEnabled()
     ui.button.click()
     assert sum(i["kind"] == "mismatch" for i in ui.items) == 0
     assert sum(i["kind"] == "open" for i in ui.items) == 10
     assert len(ui.markers) == 10
-    mw.call_menu("cm_undo")
+    menu.action("edit_menu.undo").trigger()
     pya.QApplication.processEvents()
+    assert not ui.markers and ui.table.rowCount == 0
+    ui.run()
+    assert ui.items[0]["title"] == "Width mismatch"
+    menu.action("edit_menu.redo").trigger()
+    pya.QApplication.processEvents()
+    assert not ui.markers and ui.context is None
+    ui.run()
+    assert len(ui.markers) == 10
+    menu.action("edit_menu.undo").trigger()
     ui.run()
     assert ui.items[0]["title"] == "Width mismatch"
 
@@ -157,4 +179,6 @@ def check_check_ui(output):
     assert list(mw.menu().items("@toolbar")).count("@toolbar.photonic_workbench_check") == 1
     return dict(status="passed", open_ports_informational=True, junctions_deduplicated=True,
                 uncheckable_explicit=True, external_ports=True, native_navigation=True,
-                highlight_all=True, single_all_switch=True, transformed_locations=True, edit_undo_refresh=True, lifecycle=True, read_only=True)
+                highlight_all=True, single_all_switch=True, transformed_locations=True,
+                native_edit_invalidation=True, inspection_preserved=True,
+                edit_undo_refresh=True, lifecycle=True, read_only=True)

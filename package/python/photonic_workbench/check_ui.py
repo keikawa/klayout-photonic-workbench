@@ -101,6 +101,22 @@ class CheckUI:
         self.panel.visibilityChanged = self.visibility
         self._changed = self.invalidate
         self.window.on_current_view_changed += self._changed
+        # Results are snapshots. Retire them when an editing command starts;
+        # KLayout does not expose database-change events to Python. Watching
+        # native actions also covers toolbar buttons and keyboard shortcuts,
+        # without repeatedly extracting geometry while the user works.
+        menu = self.window.menu()
+        edit_paths = ["edit_menu." + name for name in (
+            "undo", "redo", "undo_list", "redo_list", "delete", "show_properties",
+            "cut", "paste", "duplicate", "search_replace_editor")]
+        for group in ("layout_menu", "cell_menu", "layer_menu", "selection_menu", "utils_menu", "mode_menu"):
+            edit_paths.extend(menu.items("edit_menu." + group))
+        read_only = {"select", "ruler", "photonic_workbench_measure", "area_perimeter"}
+        self.edit_actions = [menu.action(path) for path in dict.fromkeys(edit_paths)
+                             if path.rsplit(".", 1)[-1] not in read_only
+                             and not menu.action(path).is_separator()]
+        for action in self.edit_actions:
+            action.on_triggered += self._changed
 
     def detach(self):
         if self.context:
@@ -230,6 +246,8 @@ class CheckUI:
 
     def close(self):
         self.invalidate()
+        for action in self.edit_actions:
+            action.on_triggered -= self._changed
         self.window.on_current_view_changed -= self._changed
         self.window.removeDockWidget(self.panel)
         self.panel._destroy()
