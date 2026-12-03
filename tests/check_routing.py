@@ -168,7 +168,7 @@ def check_routing(output):
     tool.update_preview(pya.DPoint(10,0))
     tool.start = tool.end
     with patch('photonic_workbench.routing_ui.RoutingScene.plan',
-               side_effect=ValueError('No non-crossing route found.')) as planner:
+               side_effect=ValueError('No route found.')) as planner:
         tool.mouse_moved_event(pya.DPoint(30,1),0,True)
         assert tool.preview_error and tool.preview_error[0] == pya.DPoint(30,1)
         assert tool.path is None and tool.end is None

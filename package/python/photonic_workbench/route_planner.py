@@ -111,7 +111,7 @@ def circular_routes(start, start_angle, end, end_angle, radius):
                         (first, _wrap(first * (b - t1)))]
             candidates.append(_guide(start, a, end, radius, segments))
     if not candidates:
-        raise ValueError('No circular-arc connection was found.')
+        raise ValueError('No route found.')
     return sorted(candidates, key=lambda route: (route.length, len(route.points)))
 
 
@@ -258,7 +258,7 @@ def _axis_route(start, start_axis, end, end_axis, radius, clear=None, anchors=()
             distances[target] = candidate_cost
             previous[target] = (node, segment)
             heapq.heappush(queue, (priority(candidate_cost, target), candidate_cost, target))
-    raise ValueError('No Manhattan connection found within the routing corridor.')
+    raise ValueError('No route found.')
 
 
 def _manhattan_route(start, a, end, b, radius, clear=None, anchors=(), budget=None):
@@ -282,5 +282,5 @@ def _manhattan_route(start, a, end, b, radius, clear=None, anchors=(), budget=No
             balance = sum(math.dist(point, midpoint) ** 2 for point in route.points[1:-1])
             candidates.append(((cost[0] + len(prefix) + len(suffix), route.length, balance), route))
     if not candidates:
-        raise ValueError('No Manhattan connection found; try Shortest or a smaller radius.')
+        raise ValueError('No route found.')
     return min(candidates, key=lambda entry: entry[0])[1]
