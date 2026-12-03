@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 from pathlib import Path
 import math
-import textwrap
 import pya
 from .layout_helpers import edit_transaction
 from .ports import read_ports
@@ -176,7 +175,7 @@ class RouteTool(pya.Plugin):
         right = position.x <= box.center().x
         above = position.y <= box.center().y
         offset = 14 / scale
-        summary = textwrap.shorten(message.split('. ', 1)[0], width=60, placeholder='...')
+        summary = message.split('. ', 1)[0]
         label = pya.DText(summary, pya.DTrans(
             position.x + (offset if right else -offset),
             position.y + (offset if above else -offset)))
@@ -214,7 +213,7 @@ class RouteTool(pya.Plugin):
         if not candidates or math.dist(candidates[0].position, (local.x, local.y)) > distance:
             return None
         if len(candidates) > 1 and math.dist(candidates[0].position, candidates[1].position) < context['layout'].dbu / 2:
-            raise ValueError('Overlapping ports: choose a different endpoint or separate the components.')
+            raise ValueError('Overlapping ports.')
         return candidates[0]
 
     def update_preview(self, position, force=False):
