@@ -251,10 +251,10 @@ class RoutingScene:
                 result=_manhattan_route(start,a%360,end,b%360,self.radius,clear,self.anchors(start,end),budget=budget)
             except ValueError:
                 if retained is not None: return retained
-                raise ValueError('No clear route found at this radius. Move a component or draw a manual guide path.') from None
+                raise ValueError('No clear route found. Move a component or draw a manual guide path.') from None
             if not clear(result,True):
                 if retained is not None: return retained
-                raise ValueError('No non-crossing route found at this radius.')
+                raise ValueError('No non-crossing route found.')
         if retained is not None and retained.length <= result.length+self.dbu:
             return retained
         return Route(tuple(reversed(result.points)),result.length) if reverse else result
