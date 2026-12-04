@@ -97,6 +97,8 @@ try:
     report["path_length"] = check_path_length(expected_home)
     from check_crossing import check_crossing
     report["crossing"] = check_crossing(expected_home)
+    from check_termination import check_termination
+    report["termination"] = check_termination(expected_home)
     from check_route_editing import check_route_editing
     report['route_editing'] = check_route_editing(expected_home)
     from check_component_resize import check_component_resize

@@ -696,6 +696,44 @@ def register_pcells(layout, process, layers, defaults):
                              traces={("1","2"): [line((0,0),(self.length/dbu,0))]})
 
 
+    class WG_Termination(pya.PCellDeclarationHelper):
+        """One-port quadratic taper ending at a finite-width silicon tip."""
+        def __init__(self):
+            super().__init__()
+            self.param("width", self.TypeDouble, "Input width [um]", default=defaults.width_um)
+            self.param("tip_width", self.TypeDouble, "Tip width [um]", default=0.08)
+            self.param("length", self.TypeDouble, "Length [um]", default=40.0)
+            self.param("layer", self.TypeLayer, "Layer", default=layers["WG0.core"])
+            self.param("ports", self.TypeBoolean, "Add Ports", default=True)
+
+        def display_text_impl(self):
+            return f"Termination(L={self.length:g}, W={self.width:g}, tip={self.tip_width:g})"
+
+        def coerce_parameters_impl(self):
+            if (not all(math.isfinite(v) for v in (self.width, self.tip_width, self.length))
+                    or not 2 * self.layout.dbu <= self.tip_width <= self.width
+                    or self.length < self.layout.dbu):
+                raise ValueError("Termination requires finite dimensions, "
+                                 "2*dbu <= tip_width <= width, and length >= dbu.")
+
+        def produce_impl(self):
+            clear_port_metadata(self.cell)
+            dbu = self.layout.dbu
+            # Continuous slow-tip profile: w(x) = tip + (width-tip)*(1-x/L)^2.
+            # Bound each edge's chord error to dbu/4 before grid snapping.
+            count = max(16, math.ceil(math.sqrt((self.width - self.tip_width) / (2 * dbu))))
+            upper = [pya.DPoint(self.length * i / count,
+                               (self.tip_width + (self.width - self.tip_width)
+                                * (1 - i / count) ** 2) / 2).to_itype(dbu)
+                     for i in range(count + 1)]
+            lower = [pya.Point(p.x, -p.y) for p in reversed(upper)]
+            self.cell.shapes(self.layer).insert(pya.Polygon(upper + lower))
+            if self.ports and self.layer in PORT_LAYER_MAP:
+                add_port(self.cell, "1", pya.DPoint(0, 0), 180, self.width,
+                         layers["system.text"], PORT_LAYER_MAP[self.layer])
+            record_component(self, "WG_Termination", [self.layer], ['width', 'tip_width', 'length'])
+
+
     class WG_RectSpiral(pya.PCellDeclarationHelper):
         """
         Rectangular spiral delay line combining arcs and straight sections.
@@ -2526,6 +2564,7 @@ def register_pcells(layout, process, layers, defaults):
     layout.register_pcell("WG_Straight", WG_Straight())
     layout.register_pcell("WG_Taper", WG_Taper())
     layout.register_pcell("WG_TaperExp", WG_TaperExp())
+    layout.register_pcell("WG_Termination", WG_Termination())
     layout.register_pcell("WG_RectSpiral", WG_RectSpiral())
     layout.register_pcell("WG_EdgeCoupler", WG_EdgeCoupler())
     layout.register_pcell("WG_Bend90", WG_Bend90())

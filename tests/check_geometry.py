@@ -38,6 +38,7 @@ PCELL_NAMES = (
     'WG_StraightRib',
     'WG_Taper',
     'WG_TaperExp',
+    'WG_Termination',
 )
 
 

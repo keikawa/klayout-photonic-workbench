@@ -33,7 +33,7 @@ def check_waveguide_defaults(output_dir):
         'WG_DirectionalCoupler': ('width', 'radius'), 'WG_MMI1x2': ('width', 'radius'),
         'WG_MMI2x2': ('width', 'radius'), 'WG_Microring': ('width', 'bend_radius'),
         'WG_Racetrack': ('width', 'bend_radius'), 'WG_Cross': ('width',),
-        'WG_BraggGrating': ('taper_start_width',),
+        'WG_BraggGrating': ('taper_start_width',), 'WG_Termination': ('width',),
     }
     original_layout, changed_layout = pya.Layout(), pya.Layout()
     original_layout.technology_name = general.definition.technology
