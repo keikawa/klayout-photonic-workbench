@@ -79,7 +79,7 @@ def check_crossing(output):
 
     cross=make()
     top.insert(pya.DCellInstArray(cross.cell_index(),pya.DTrans()))
-    stub=ly.create_cell("WG_Straight",rt.definition.component_library,dict(length=10,width=.5))
+    stub=ly.create_cell("WG_Straight",rt.definition.component_library,dict(length=10))
     outer={}
     for port in read_ports(cross):
         top.insert(pya.DCellInstArray(stub.cell_index(),port.trans))

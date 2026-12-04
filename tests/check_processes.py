@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 """Integration acceptance checks for process-bound recipes and GUI dispatch."""
-from dataclasses import replace
+from dataclasses import asdict, replace
 import re
 import json
 from pathlib import Path
@@ -71,7 +71,7 @@ def check_processes(output_dir):
     manifest = pdk_folder / "pdk.json"
     (pdk_folder / "pcells.py").write_bytes(general.pcell_file.read_bytes())
     manifest.write_text(json.dumps(dict(schema_version=4, process="data/process.json",
-        pcells="pcells.py", waveguide_defaults=dict(width_um=0.5, bend_radius_um=5.0))), encoding="utf-8")
+        pcells="pcells.py", waveguide_defaults=asdict(general.waveguide_defaults))), encoding="utf-8")
     write_technology(pdk_folder, "PWB_Remap")
     relocated = output_dir / "relocated pdk"
     assert pdk_folder.resolve().parent == output_dir.resolve()
@@ -219,7 +219,7 @@ def register_pcells(layout, process, layers, defaults):
     (custom_dir / "process.json").write_text(json.dumps(dict(schema_version=3, id="independent",
         version="1", layers={"OPTICAL": dict(type="waveguide", layer=60000)})), encoding="utf-8")
     (custom_dir / "pdk.json").write_text(json.dumps(dict(schema_version=4, process="process.json",
-        pcells="pcells.py", waveguide_defaults=dict(width_um=0.5, bend_radius_um=5.0))), encoding="utf-8")
+        pcells="pcells.py", waveguide_defaults=asdict(general.waveguide_defaults))), encoding="utf-8")
     write_technology(custom_dir, "PWB_Independent", dbu=0.002, styled=False)
     custom = load_pdk(custom_dir / "pdk.json")
     custom_runtime = runtimes.register_pdk(custom)

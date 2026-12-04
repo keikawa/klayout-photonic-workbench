@@ -75,7 +75,7 @@ def check_path_length(output):
     # MMI reference = body + tapers + both access sections, not just body length.
     # These default 90-degree cases have independently known snap straights.
     for name, count, expected_length in (("WG_MMI1x2",2,2.6+4+5.7+5*math.pi/2+.7+.55),
-                                          ("WG_MMI2x2",4,15.97+5.2+2*(5*math.pi/2+.415+.35))):
+                                          ("WG_MMI2x2",4,16.+5.2+2*(5*math.pi/2+.4+.35))):
         cell=pcell(name)
         result=rt.extractor.netlist(ly,cell)
         entries=result["components"][0]["paths"]
@@ -201,7 +201,7 @@ def check_path_length(output):
     guide=pcell("WG_Straight",length=100)
     place(guide,x,y,parent=branch)
     detour=rt.router.create_cell(ly,pya.DPath([pya.DPoint(px,py) for px,py in
-        [(x,-y),(x+20,-y),(x+20,-y-20),(x+80,-y-20),(x+80,-y),(x+100,-y)]],.5),5,rt.definition.process.waveguides[0])
+        [(x,-y),(x+20,-y),(x+20,-y-20),(x+80,-y-20),(x+80,-y),(x+100,-y)]],ports["3"].width),5,rt.definition.process.waveguides[0])
     place(detour,parent=branch)
     # The snapped S access has 0.621 um at 45 degrees and 0.008 um horizontal.
     mmi_length=2.6+4+5.7+5*math.pi/2+math.sqrt(2)*.621+.008

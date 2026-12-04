@@ -12,7 +12,7 @@ from check_geometry import shape_snapshot
 def check_waveguide_defaults(output_dir):
     import photonic_workbench as pwb
     general = runtime.current_runtime()
-    assert general.definition.waveguide_defaults.width_um == .5
+    assert general.definition.waveguide_defaults.width_um == .44
     assert general.definition.waveguide_defaults.bend_radius_um == 5.
     folder = output_dir / 'waveguide defaults'
     folder.mkdir()
@@ -45,7 +45,7 @@ def check_waveguide_defaults(output_dir):
         explicit = {}
         for key in keys:
             is_radius = 'radius' in key
-            assert old_params[key] == (5. if is_radius else .5), (name, key, old_params[key])
+            assert old_params[key] == (5. if is_radius else .44), (name, key, old_params[key])
             assert new_params[key] == (10. if is_radius else .8), (name, key, new_params[key])
             explicit[key] = old_params[key]
         # All remaining recipe dimensions and explicit parameter geometry stay unchanged.

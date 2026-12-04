@@ -1135,7 +1135,7 @@ def register_pcells(layout, process, layers, defaults):
             self.param("taper_length",     self.TypeDouble, "Taper length (µm)", default=2.6)
             self.param("taper_end_width",  self.TypeDouble, "Taper end width (µm)", default=0.85)
             self.param("mmi_width",        self.TypeDouble, "MMI width (µm)", default=2.15)
-            self.param("mmi_length",       self.TypeDouble, "MMI length (µm)", default=15.97)
+            self.param("mmi_length",       self.TypeDouble, "MMI length (µm)", default=16.0)
             self.param("separation",       self.TypeDouble, "Separation (µm)", default=0.65)
             self.param("layer",            self.TypeLayer,  "Layer", default=layers["WG0.core"])
             self.param("ports", self.TypeBoolean, "Add Ports", default=True)
