@@ -701,8 +701,8 @@ def register_pcells(layout, process, layers, defaults):
         def __init__(self):
             super().__init__()
             self.param("width", self.TypeDouble, "Input width [um]", default=defaults.width_um)
-            self.param("tip_width", self.TypeDouble, "Tip width [um]", default=0.08)
-            self.param("length", self.TypeDouble, "Length [um]", default=40.0)
+            self.param("tip_width", self.TypeDouble, "Tip width [um]", default=0.10)
+            self.param("length", self.TypeDouble, "Length [um]", default=80.0)
             self.param("layer", self.TypeLayer, "Layer", default=layers["WG0.core"])
             self.param("ports", self.TypeBoolean, "Add Ports", default=True)
 

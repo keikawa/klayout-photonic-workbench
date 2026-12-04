@@ -13,8 +13,8 @@ def check_termination(output_dir):
     library = rt.definition.component_library
     default = ly.create_cell('WG_Termination', library, {})
     params = default.pcell_parameters_by_name()
-    assert (params['width'], params['tip_width'], params['length']) == (.44, .08, 40.)
-    for width, tip, length, layer in ((.44, .08, 40., 0), (.8, .15, 80., 1), (.44, .08, 10., 2)):
+    assert (params['width'], params['tip_width'], params['length']) == (.44, .10, 80.)
+    for width, tip, length, layer in ((.44, .10, 80., 0), (.44, .08, 40., 0), (.8, .15, 80., 1), (.44, .08, 10., 2)):
         cell = ly.create_cell('WG_Termination', library,
                              dict(width=width, tip_width=tip, length=length, layer=pya.LayerInfo(layer, 0)))
         region = pya.Region(cell.begin_shapes_rec(ly.layer(layer, 0))).merged()
@@ -73,5 +73,5 @@ def check_termination(output_dir):
         loaded = pya.Layout()
         loaded.read(str(filename))
         check_circuit(loaded, loaded.cell(top.name))
-    return dict(status='passed', length_um=40., width_um=.44, tip_width_um=.08,
+    return dict(status='passed', length_um=80., width_um=.44, tip_width_um=.10,
                 quadratic_profile=True, one_port=True, save_reload=['gds', 'oas'])
