@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Fill axial gaps after PCell edits without moving neighboring components."""
+"""Repair axial connections after PCell edits without vetoing those edits."""
 import math
 import pya
 from .netlist import connect_ports
 from .route_geometry import RoutingScene, occupied, centerline, region
 from .route_planner import Route
+from .view_markers import box_marker, screen_scale
 
 
 def connections(runtime, states):
@@ -21,23 +22,59 @@ def xy(port):
     return (port['center']['x'], port['center']['y'])
 
 
+def unresolved(runtime, after, junctions, message):
+    issues = []
+    for refs, old in junctions:
+        points = []
+        for (n, name), previous in zip(refs, old):
+            try:
+                ports = runtime.extractor._ports(after[n]['inst'].cell, after[n]['trans'])
+                points.append(xy(next((p for p in ports if p['name'] == name), previous)))
+            except (ValueError, RuntimeError):
+                points.append(xy(previous))
+        issues.append(dict(points=points, message=message))
+    return issues
+
+
+def show_issues(context, issues, markers):
+    """Transient view overlays; never add warning geometry to the layout."""
+    view = context['layout_view']
+    offset = 14 / screen_scale(view)
+    for issue in issues:
+        drawn = []
+        for position in issue['points']:
+            if not any(math.dist(position, previous) < offset/2 for previous in drawn):
+                box_marker(context, pya.DPoint(*position), 0xc04040, 7, markers)
+                drawn.append(position)
+        point = context['cell_view'].context_dtrans() * pya.DPoint(*issue['points'][0])
+        right = point.x <= view.box().center().x
+        above = point.y <= view.box().center().y
+        label = pya.DText('Check connection', pya.DTrans(point.x+(offset if right else -offset),
+                                                       point.y+(offset if above else -offset)))
+        label.halign, label.valign = (0 if right else 2), (0 if above else 2)
+        marker = pya.Marker(view)
+        marker.color, marker.halo, marker.text_frame_enabled = 0xc04040, 1, True
+        marker.set(label)
+        markers.append(marker)
+
+
 def plan(runtime, top, before, after, junctions, gap):
-    """Plan only outward-facing straight gaps; existing route bends stay put."""
+    """Plan each route independently; report connections that need manual work."""
     modified = {n for n, (a, b) in enumerate(zip(before, after)) if a['params'] != b['params']}
-    connected = {n for refs, _ in junctions for n, _ in refs}
-    if not modified.intersection(connected) or any(before[n]['route'] is not None for n in modified):
-        return {}, []
-    if any(a['trans'] != b['trans'] for a, b in zip(before, after)):
-        raise ValueError('Move components separately from dimension changes.')
+    modified = {n for n in modified if before[n]['route'] is None}
     dbu = top.layout().dbu
     current = {}
-    paths, bridges, segments = {}, [], []
+    plans, bridges, issues, groups = {}, [], [], {}
 
-    def port(ref, old):
+    def lookup(ref, old):
         n, name = ref
         if n not in current:
             current[n] = runtime.extractor._ports(after[n]['inst'].cell, after[n]['trans'])
         matches = [p for p in current[n] if p['name'] == name]
+        return matches
+
+    def port(ref, old):
+        matches = lookup(ref, old)
         if len(matches) != 1:
             raise ValueError('A connected port was removed or renamed.')
         new = matches[0]
@@ -47,58 +84,73 @@ def plan(runtime, top, before, after, junctions, gap):
             raise ValueError('Connected port width, layer or direction changed.')
         dx, dy = (b-a for a, b in zip(xy(old), xy(new)))
         angle = math.radians(old['angle_deg'])
-        if dx*math.cos(angle)+dy*math.sin(angle) > dbu or abs(-dx*math.sin(angle)+dy*math.cos(angle)) > dbu:
-            raise ValueError('This change needs more than a straight extension. Turn off Follow to edit manually.')
+        if abs(-dx*math.sin(angle)+dy*math.cos(angle)) > dbu:
+            raise ValueError('The port moved sideways.')
         return new
 
-    for refs, old in junctions:
+    for index, (refs, old) in enumerate(junctions):
         if not any(n in modified for n, _ in refs):
             continue
-        new = tuple(port(ref, p) for ref, p in zip(refs, old))
-        if all(math.dist(xy(a), xy(b)) <= dbu for a, b in zip(old, new)):
-            continue
-        layer = (new[0]['layer']['layer'], new[0]['layer']['datatype'])
-        if layer not in {wg.pair('core') for wg in runtime.definition.process.waveguides}:
-            raise ValueError('No waveguide definition for this layer.')
-        width = new[0]['width']
-        route_side = next((k for k, (n, _) in enumerate(refs) if before[n]['route'] is not None), None)
-        if route_side is None:
-            points = tuple(xy(p) for p in new)
-            bridges.append(dict(refs=refs, points=points, width=width, layer=layer))
-            segments.append((points, new[0]['angle_deg'], layer, width, None))
-        else:
-            n, name = refs[route_side]
-            state = before[n]['route']
-            if state['data'].get('fixed', False):
-                raise ValueError('A connected route is protected.')
-            matches = [k for k in (0, -1) if math.dist(state['points'][k], xy(old[route_side])) <= dbu]
-            if len(matches) != 1:
-                raise ValueError('Cannot identify the connected route endpoint.')
-            endpoint = new[1-route_side]
-            points = paths.setdefault(n, list(state['points']))
-            points[matches[0]] = xy(endpoint)
-            segments.append(((xy(endpoint), xy(old[route_side])), endpoint['angle_deg'], layer, width, n))
-
-    plans = {n: Route(tuple(points), centerline(points, before[n]['route']['radius'])[1])
-             for n, points in paths.items()}
+        route = next((n for n, _ in refs if before[n]['route'] is not None), None)
+        groups.setdefault((route, index if route is None else None), []).append((refs, old))
     obstacles, added = {}, {}
-    for points, angle, layer, width, ignored in segments:
-        dx, dy = (b-a for a, b in zip(*points))
-        radians = math.radians(angle)
-        # Instance origins are DBU-quantized even when port positions are not.
-        # Validate straight landings in length units, not exact floating angles.
-        if dx*math.cos(radians)+dy*math.sin(radians) <= dbu or abs(-dx*math.sin(radians)+dy*math.cos(radians)) > 2*dbu:
-            raise ValueError('The gap is not a straight extension.')
-        key = layer, ignored
-        if key not in obstacles:
-            obstacles[key] = occupied(top, layer, () if ignored is None else (after[ignored]['inst'],))
-        radius = before[ignored]['route']['radius'] if ignored is not None else runtime.router.get_default_radius()
-        scene = RoutingScene(obstacles[key] + added.get(layer, pya.Region()), dbu, width, radius,
-                             [(points[0], angle), (points[1], (angle+180) % 360)], gap)
-        if not scene.clear(Route(points, math.dist(*points))):
-            raise ValueError('The extension is obstructed. Turn off Follow to edit manually.')
-        added[layer] = added.get(layer, pya.Region()) + region(points, width, dbu)
-    return plans, bridges
+    for (route_index, _), group in groups.items():
+        state = before[route_index]['route'] if route_index is not None else None
+        points = list(state['points']) if state else None
+        touched = False
+        try:
+            for refs, old in group:
+                new = tuple(port(ref, p) for ref, p in zip(refs, old))
+                if all(math.dist(xy(a), xy(b)) <= dbu for a, b in zip(old, new)):
+                    continue
+                touched = True
+                if state:
+                    if state['data'].get('fixed', False):
+                        raise ValueError('The route is protected.')
+                    if before[route_index]['params'] != after[route_index]['params']:
+                        raise ValueError('The route was also edited.')
+                    side = next(k for k, (n, _) in enumerate(refs) if n == route_index)
+                    matches = [k for k in (0, -1) if math.dist(points[k], xy(old[side])) <= dbu]
+                    if len(matches) != 1:
+                        raise ValueError('Cannot identify the route endpoint.')
+                    points[matches[0]] = xy(new[1-side])
+                else:
+                    points = [xy(p) for p in new]
+                    layer = (new[0]['layer']['layer'], new[0]['layer']['datatype'])
+                    width = new[0]['width']
+                    angles = [p['angle_deg'] for p in new]
+            if not touched:
+                continue
+            if state:
+                layer, width = state['layer'], state['width']
+                angles = [state['a'], state['b']]
+            if layer not in {wg.pair('core') for wg in runtime.definition.process.waveguides}:
+                raise ValueError('No waveguide definition for this layer.')
+            # A shortening must stop before the first bend and keep its tangent.
+            # Use distance tolerances because placed origins are DBU-quantized.
+            for end, near, angle in ((0, 1, angles[0]), (-1, -2, angles[1])):
+                dx, dy = (b-a for a, b in zip(points[end], points[near]))
+                radians = math.radians(angle)
+                if dx*math.cos(radians)+dy*math.sin(radians) <= dbu or abs(-dx*math.sin(radians)+dy*math.cos(radians)) > 2*dbu:
+                    raise ValueError('The connection needs rerouting.')
+            radius = state['radius'] if state else runtime.router.get_default_radius()
+            sampled, length = centerline(points, radius)
+            candidate = Route(tuple(points), length)
+            key = layer, route_index
+            if key not in obstacles:
+                obstacles[key] = occupied(top, layer, () if state is None else (after[route_index]['inst'],))
+            scene = RoutingScene(obstacles[key] + added.get(layer, pya.Region()), dbu, width, radius,
+                                 [(points[0], angles[0]), (points[-1], angles[1])], gap)
+            if not scene.clear(candidate):
+                raise ValueError('The connection is obstructed.')
+            if state:
+                plans[route_index] = candidate
+            else:
+                bridges.append(dict(refs=refs, points=points, width=width, layer=layer))
+            added[layer] = added.get(layer, pya.Region()) + region(sampled, width, dbu)
+        except (ValueError, RuntimeError) as error:
+            issues.extend(unresolved(runtime, after, group, str(error)))
+    return plans, bridges, issues
 
 
 class PropertyEdits(pya.QObject):
@@ -118,8 +170,19 @@ class PropertyEdits(pya.QObject):
         self.action = owner.window.menu().action('edit_menu.show_properties')
         self._watch = self.watch
         self.action.on_triggered += self._watch
+        self._clear = self.clear_feedback
+        self.edit_actions = [owner.window.menu().action('edit_menu.'+name)
+                             for name in ('undo', 'redo', 'undo_list', 'redo_list', 'delete', 'cut', 'paste')]
+        for action in self.edit_actions:
+            action.on_triggered += self._clear
+
+    def clear_feedback(self, *args):
+        for plugin in self.owner.factory.plugins:
+            if not plugin._destroyed():
+                plugin.editor.clear_feedback()
 
     def watch(self, *args):
+        self.clear_feedback()
         self.timer.start(0)
 
     def opened(self):
@@ -149,6 +212,8 @@ class PropertyEdits(pya.QObject):
 
     def close(self):
         self.action.on_triggered -= self._watch
+        for action in self.edit_actions:
+            action.on_triggered -= self._clear
         self.timer.stop()
         self.timer._destroy()
         if self.dialog is not None and not self.dialog._destroyed():

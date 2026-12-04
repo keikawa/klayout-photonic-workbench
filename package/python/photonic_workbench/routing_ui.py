@@ -154,6 +154,7 @@ class RouteTool(pya.Plugin):
             self.show_ports()
 
     def viewport_changed(self, *args):
+        self.editor.redraw_feedback()
         self.preview_key = None
         if self.active:
             self.show_ports()
@@ -424,7 +425,7 @@ class RoutingToolbar:
         app=pya.Application.instance()
         self.follow.setChecked(app.get_config('photonic_workbench.follow')!='false')
         self.shove.setChecked(app.get_config('photonic_workbench.shove')=='true')
-        self.follow.setToolTip('Keep connections when moving components or shortening them. One Undo restores the whole edit.')
+        self.follow.setToolTip('Keep connections when moving or resizing components. Unrepaired resize connections are highlighted. One Undo restores the whole edit.')
         self.shove.setToolTip('After Partial/Move, reroute obstructing unfixed Workbench waveguides. Cancel the edit if no clear route fits.')
         for field,name in ((self.follow,'follow'),(self.shove,'shove')):
             self.toolbar.addWidget(field)

@@ -79,16 +79,31 @@ def check_component_resize(output):
     assert route_state(wires(top)[0])['points']==((10,0),(20,0))
     result=dict(native_properties=True,direct_bridge=True,repeated_resize=True,undo_redo=True,cancel=True)
 
-    # Unsupported changes leave the original connected design intact.
+    # Growth shortens an existing guide and remains one native Undo operation.
+    native(pick(top,0),15)
+    assert pick(top,0).pcell_parameters_by_name()['length']==15
+    assert route_state(wires(top)[0])['points']==((15,0),(20,0)),tb.status.text
+    assert not editor.resize_markers
+    mw.menu().action('edit_menu.undo').trigger();events()
+    assert pick(top,0).pcell_parameters_by_name()['length']==10
+    assert route_state(wires(top)[0])['points']==((10,0),(20,0))
+    result['growth_shortens_route']=True
+
+    # Unsupported changes stay applied, with visible feedback at the connection.
     for field,value in [('length',25),('width',.8)]:
         resize(pick(top,0),field,value)
-        assert pick(top,0).pcell_parameters_by_name()['length']==10,tb.status.text
-        assert pick(top,0).pcell_parameters_by_name()['width']==.5,tb.status.text
-        assert not manager.has_redo()
+        assert pick(top,0).pcell_parameters_by_name()[field]==value,tb.status.text
+        assert route_state(wires(top)[0])['points']==((10,0),(20,0))
+        assert editor.resize_markers and 'Dimensions updated' in tb.status.text
+        mw.menu().action('edit_menu.undo').trigger();events()
+        assert pick(top,0).pcell_parameters_by_name()[field]==(10 if field=='length' else .5)
+        assert not editor.resize_markers
     wire=wires(top)[0];data=route_links.record(wire);data['fixed']=True;route_links.write(wire,data)
     resize(pick(top,0),'length',5)
-    assert pick(top,0).pcell_parameters_by_name()['length']==10,tb.status.text
-    result['growth_width_and_protection_rejected']=True
+    assert pick(top,0).pcell_parameters_by_name()['length']==5,tb.status.text
+    assert route_state(wires(top)[0])['points']==((10,0),(20,0)) and editor.resize_markers
+    mw.menu().action('edit_menu.undo').trigger();events()
+    result['unsupported_edits_preserved']=True
     tb.follow.setChecked(False)
     native(pick(top,0),5)
     assert pick(top,0).pcell_parameters_by_name()['length']==5
@@ -105,6 +120,13 @@ def check_component_resize(output):
     assert route_state(wires(top)[0])['points']==((10,0),)+points[1:],tb.status.text
     mw.menu().action('edit_menu.undo').trigger();events()
     assert route_state(wires(top)[0])['points']==points
+    resize(pick(top,0),'length',22)
+    assert route_state(wires(top)[0])['points']==((22,0),)+points[1:],tb.status.text
+    mw.menu().action('edit_menu.undo').trigger();events()
+    resize(pick(top,0),'length',27)
+    assert pick(top,0).pcell_parameters_by_name()['length']==27
+    assert route_state(wires(top)[0])['points']==points and editor.resize_markers
+    mw.menu().action('edit_menu.undo').trigger();events()
     result['bends_preserved']=True
 
     # A rotated, reflected placement still gets a collinear bridge.
@@ -156,18 +178,44 @@ def check_component_resize(output):
     assert not wires(top)
     result['mmi_four_ports']=True
 
-    # A blocked or failed bridge must not leave half of the edit applied.
+    # A blocked or failed repair must retain the user's dimension change.
     top,left,right=fixture('RESIZE_BLOCKED')
     top.shapes(ly.layer(0,0)).insert(pya.DBox(14,-1,16,1))
     resize(left,'length',10)
-    assert not wires(top) and pick(top,0).pcell_parameters_by_name()['length']==20,tb.status.text
-    assert not manager.has_redo()
+    assert not wires(top) and pick(top,0).pcell_parameters_by_name()['length']==10,tb.status.text
+    assert editor.resize_markers
+    mw.menu().action('edit_menu.undo').trigger();events()
+    assert pick(top,0).pcell_parameters_by_name()['length']==20 and not editor.resize_markers
     top,left,right=fixture('RESIZE_FAILED_CREATE')
     from unittest.mock import patch
     with patch.object(rt.router,'create_cell',side_effect=RuntimeError('Creation failed')):
         resize(left,'length',10)
-    assert not wires(top) and pick(top,0).pcell_parameters_by_name()['length']==20,tb.status.text
-    assert not manager.has_redo()
-    result['obstruction_and_failure_atomic']=True
+    assert not wires(top) and pick(top,0).pcell_parameters_by_name()['length']==10,tb.status.text
+    assert editor.resize_markers
+    mw.menu().action('edit_menu.undo').trigger();events()
+    assert pick(top,0).pcell_parameters_by_name()['length']==20 and not editor.resize_markers
+    mw.menu().action('edit_menu.redo').trigger();events()
+    assert pick(top,0).pcell_parameters_by_name()['length']==10 and not wires(top)
+    result['obstruction_and_failure_preserve_edit']=True
+
+    # One unsupported connection must not prevent independent repairs.
+    top,left,right=fixture('RESIZE_MIXED')
+    cell=ly.create_cell('WG_Straight',rt.definition.component_library,{'length':20,'width':.5})
+    upper=top.insert(pya.DCellInstArray(cell.cell_index(),pya.DTrans(0.,20.)))
+    top.insert(pya.DCellInstArray(cell.cell_index(),pya.DTrans(20.,20.)))
+    editor.begin(resize=True);view.transaction('Resize mixed')
+    left.change_pcell_parameter('length',20.1)
+    upper.change_pcell_parameter('length',10)
+    view.commit();editor.finish();events()
+    lengths=sorted(i.pcell_parameters_by_name()['length'] for i in top.each_inst() if not route_state(i))
+    assert lengths==[10,20,20,20.1]
+    assert len(wires(top))==1 and route_state(wires(top)[0])['points']==((10,20),(20,20))
+    assert editor.resize_markers and 'Check 1 connection' in tb.status.text
+    mw.resize(1200,800);view.zoom_box(pya.DBox(-10,-10,60,35));events()
+    mw.grab().save(str(output/'resize-feedback.png'))
+    mw.menu().action('edit_menu.undo').trigger();events()
+    assert not wires(top) and not editor.resize_markers
+    assert all(i.pcell_parameters_by_name()['length']==20 for i in top.each_inst())
+    result['independent_repairs_and_small_growth']=True
     rt.router.watcher.timer.start(500)
     return dict(status='passed',**result)
