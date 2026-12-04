@@ -1893,7 +1893,7 @@ def register_pcells(layout, process, layers, defaults):
 
             self.param("core_width", self.TypeDouble, "Core width (µm)", default=0.61)
             self.param("slab_width", self.TypeDouble, "Slab width (µm)", default=6.0)
-            self.param("length", self.TypeDouble, "Length (µm)", default=0.0)
+            self.param("length", self.TypeDouble, "Length (µm)", default=10.0)
             self.param("core_layer", self.TypeLayer, "Core Layer", default=layers["WG0.core"])
             self.param("slab_layer", self.TypeLayer, "Slab Layer", default=layers.get("WG0.slab"))
             self.param("ports", self.TypeBoolean, "Add Ports", default=True)
