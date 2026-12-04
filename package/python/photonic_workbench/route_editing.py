@@ -224,7 +224,7 @@ class EditController(pya.QObject):
         context=runtime.active_context() if runtime else None
         if context is None or context['top_cell']!=self.top or context['layout_view']!=self.view: return
         after=snapshot(self.top)
-        # Do not replay shape edits, deletion, insertion, arrays or another action.
+        # Do not replay shape edits, deletion, insertion or another action.
         if len(after)!=len(before): return
         aligned=[]
         for a in before:

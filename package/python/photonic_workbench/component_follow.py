@@ -78,8 +78,6 @@ def plan(runtime, top, before, after, junctions, gap):
 
     def lookup(ref, old):
         n, name, member = ref
-        if member is not None and before[n]['params'] != after[n]['params']:
-            raise ValueError('Array parameter changes need manual reconnection.')
         key=n,member
         if key not in current:
             inst=after[n]['inst']
