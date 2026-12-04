@@ -29,9 +29,10 @@ class Endpoint:
     error: str = ''
     chain: tuple = ()
     port_name: str = ''
+    array_indices: tuple = ()
 
 
-def placed_ports(cell, transform, chain=(), ports=None):
+def placed_ports(cell, transform, chain=(), ports=None, array_indices=()):
     result = []
     for port in read_ports(cell) if ports is None else ports:
         if port.port_type != 'optical':
@@ -44,7 +45,7 @@ def placed_ports(cell, transform, chain=(), ports=None):
         layer = (port.layer.layer, port.layer.datatype)
         key = (cell.cell_index(), port.name, transform.to_s())
         result.append(Endpoint(cell.basic_name() + ':' + port.name, xy, t.angle,
-                              port.width * transform.mag, layer, key, error, chain, port.name))
+                              port.width * transform.mag, layer, key, error, chain, port.name, array_indices))
     return result
 
 
@@ -74,8 +75,10 @@ def ports_in_box(context, box):
                 ports, atomic = definition(cell)
                 if atomic:
                     transform = iterator.dtrans() * iterator.inst_dtrans()
-                    chain = tuple(e.inst() for e in path + [iterator.current_inst_element()])
-                    result.extend(placed_ports(cell, transform, chain, ports))
+                    elements = path + [iterator.current_inst_element()]
+                    chain = tuple(e.inst() for e in elements)
+                    indices = tuple((e.ia(),e.ib()) if e.inst().is_regular_array() else None for e in elements)
+                    result.extend(placed_ports(cell, transform, chain, ports, indices))
             iterator.next()
     return [port for port in result if box.contains(pya.DPoint(*port.position))]
 

@@ -6,16 +6,25 @@ from .netlist import connect_ports
 from .route_geometry import RoutingScene, occupied, centerline, region
 from .route_planner import Route, SearchBudget
 from .view_markers import box_marker, screen_scale
+from .route_links import element_transform
 
 
 def connections(runtime, states):
     """Capture valid physical junctions before the native property dialog edits."""
-    components = [dict(component_id=str(n), ports=runtime.extractor._ports(s['inst'].cell, s['trans']))
-                  for n, s in enumerate(states) if not s['inst'].is_regular_array()]
-    ports = {(int(c['component_id']), p['name']): p for c in components for p in c['ports']}
+    components, references, ports = [], {}, {}
+    for n, state in enumerate(states):
+        inst = state['inst']
+        members = ((a,b) for a in range(inst.na) for b in range(inst.nb)) if inst.is_regular_array() else (None,)
+        for member in members:
+            key = str(len(components))
+            placed = runtime.extractor._ports(inst.cell, element_transform(inst,member))
+            components.append(dict(component_id=key, ports=placed))
+            for port in placed:
+                references[key,port['name']] = (n,port['name'],member)
+                ports[key,port['name']] = port
     nets, _, _ = connect_ports(components, [], runtime.active_context()['layout'].dbu, [])
-    return [(tuple((int(r['component']), r['port']) for r in net['ports']),
-             tuple(ports[(int(r['component']), r['port'])] for r in net['ports'])) for net in nets]
+    return [(tuple(references[r['component'],r['port']] for r in net['ports']),
+             tuple(ports[r['component'],r['port']] for r in net['ports'])) for net in nets]
 
 
 def xy(port):
@@ -26,9 +35,10 @@ def unresolved(runtime, after, junctions, message):
     issues = []
     for refs, old in junctions:
         points = []
-        for (n, name), previous in zip(refs, old):
+        for (n, name, member), previous in zip(refs, old):
             try:
-                ports = runtime.extractor._ports(after[n]['inst'].cell, after[n]['trans'])
+                inst=after[n]['inst']
+                ports = runtime.extractor._ports(inst.cell, element_transform(inst,member))
                 points.append(xy(next((p for p in ports if p['name'] == name), previous)))
             except (ValueError, RuntimeError):
                 points.append(xy(previous))
@@ -67,10 +77,14 @@ def plan(runtime, top, before, after, junctions, gap):
     plans, bridges, issues, groups = {}, [], [], {}
 
     def lookup(ref, old):
-        n, name = ref
-        if n not in current:
-            current[n] = runtime.extractor._ports(after[n]['inst'].cell, after[n]['trans'])
-        matches = [p for p in current[n] if p['name'] == name]
+        n, name, member = ref
+        if member is not None and before[n]['params'] != after[n]['params']:
+            raise ValueError('Array parameter changes need manual reconnection.')
+        key=n,member
+        if key not in current:
+            inst=after[n]['inst']
+            current[key] = runtime.extractor._ports(inst.cell, element_transform(inst,member))
+        matches = [p for p in current[key] if p['name'] == name]
         return matches
 
     def port(ref, old):
@@ -89,9 +103,9 @@ def plan(runtime, top, before, after, junctions, gap):
         return new
 
     for index, (refs, old) in enumerate(junctions):
-        if not any(n in modified for n, _ in refs):
+        if not any(n in modified for n, _, _ in refs):
             continue
-        route = next((n for n, _ in refs if before[n]['route'] is not None), None)
+        route = next((n for n, _, _ in refs if before[n]['route'] is not None), None)
         groups.setdefault((route, index if route is None else None), []).append((refs, old))
     obstacles, added = {}, {}
     for (route_index, _), group in groups.items():
@@ -109,7 +123,7 @@ def plan(runtime, top, before, after, junctions, gap):
                         raise ValueError('The route is protected.')
                     if before[route_index]['params'] != after[route_index]['params']:
                         raise ValueError('The route was also edited.')
-                    side = next(k for k, (n, _) in enumerate(refs) if n == route_index)
+                    side = next(k for k, (n, _, _) in enumerate(refs) if n == route_index)
                     matches = [k for k in (0, -1) if math.dist(points[k], xy(old[side])) <= dbu]
                     if len(matches) != 1:
                         raise ValueError('Cannot identify the route endpoint.')
@@ -156,16 +170,17 @@ def plan(runtime, top, before, after, junctions, gap):
 def direct_moves(runtime, top, before, after, junctions, repairs, gap, mode):
     """Route junctions that had no waveguide before the components moved."""
     bridges, issues, bases, reserved = [], [], {}, {}
-    moved = {n for n, (a, b) in enumerate(zip(before, after)) if a['trans'] != b['trans']}
+    moved = {n for n, (a, b) in enumerate(zip(before, after)) if a['trans'] != b['trans'] or a['array'] != b['array']}
     budget = SearchBudget()
     radius, dbu = runtime.router.get_default_radius(), top.layout().dbu
     for refs, old in junctions:
-        if not any(n in moved for n, _ in refs) or any(before[n]['route'] for n, _ in refs):
+        if not any(n in moved for n, _, _ in refs) or any(before[n]['route'] for n, _, _ in refs):
             continue
         try:
             new = []
-            for (n, name), previous in zip(refs, old):
-                ports = runtime.extractor._ports(after[n]['inst'].cell, after[n]['trans'])
+            for (n, name, member), previous in zip(refs, old):
+                inst=after[n]['inst']
+                ports = runtime.extractor._ports(inst.cell, element_transform(inst,member))
                 matches = [p for p in ports if p['name'] == name]
                 if len(matches) != 1:
                     raise ValueError('A connected port was removed or renamed.')

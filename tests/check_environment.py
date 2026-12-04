@@ -103,6 +103,8 @@ try:
     report['component_resize'] = check_component_resize(expected_home)
     from check_direct_moves import check_direct_moves
     report['direct_moves'] = check_direct_moves(expected_home)
+    from check_array_follow import check_array_follow
+    report['array_follow'] = check_array_follow(expected_home)
     from check_route_properties import check_route_properties
     report['route_properties'] = check_route_properties(expected_home)
     from check_partial_properties import check_partial_properties

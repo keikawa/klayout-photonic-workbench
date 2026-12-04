@@ -32,6 +32,7 @@ def route_state(inst):
 def snapshot(top):
     return [dict(inst=i,token=route_links.record(i).get('id'),name=i.cell.basic_name(),trans=i.dcplx_trans.dup(),cell=i.cell_index,
                  params=i.pcell_parameters_by_name() if i.is_pcell() else None,
+                 array=(i.da.dup(),i.db.dup(),i.na,i.nb) if i.is_regular_array() else None,
                  route=route_state(i)) for i in top.each_inst()]
 
 
@@ -39,14 +40,15 @@ def locate(top,state):
     if state['token']:
         matches=[i for i in top.each_inst() if route_links.record(i).get('id')==state['token']]
     else:
-        matches=[i for i in top.each_inst() if i.dcplx_trans==state['trans'] and i.cell.basic_name()==state['name'] and
+        matches=[i for i in top.each_inst() if i.dcplx_trans==state['trans'] and
+                 ((i.da,i.db,i.na,i.nb) if i.is_regular_array() else None)==state['array'] and i.cell.basic_name()==state['name'] and
                  (i.pcell_parameters_by_name()==state['params'] if state['params'] is not None else i.cell_index==state['cell'])]
     if len(matches)!=1: raise ValueError('Instance identity is ambiguous; edit cancelled.')
     return matches[0]
 
 
 def changed(a,b):
-    return a['trans']!=b['trans'] or a['cell']!=b['cell'] or a['params']!=b['params']
+    return a['trans']!=b['trans'] or a['array']!=b['array'] or a['cell']!=b['cell'] or a['params']!=b['params']
 
 
 def endpoints(top,state,validate=True):
@@ -189,8 +191,9 @@ class EditController(pya.QObject):
         if resize or self.owner.follow.isChecked():
             for selected in self.view.object_selection:
                 if selected.is_cell_inst() and selected.path_length()==1:
-                    inst=next(selected.each_inst()).inst()
-                    self.edit_selection.extend(n for n,s in enumerate(before) if s['inst']==inst)
+                    element=next(selected.each_inst());inst=element.inst()
+                    member=(element.ia(),element.ib()) if inst.is_regular_array() else None
+                    self.edit_selection.extend((n,member) for n,s in enumerate(before) if s['inst']==inst)
 
     def eventFilter(self,obj,event):
         if self.closed or self.busy or self.view._destroyed(): return False
@@ -241,6 +244,8 @@ class EditController(pya.QObject):
                 inst=locate(self.top,before[n]); desired=after[n]
                 if desired['params'] is not None: inst.change_pcell_parameters(desired['params'])
                 inst.dcplx_trans=desired['trans']
+                if desired['array'] is not None:
+                    inst.da,inst.db,inst.na,inst.nb=desired['array']
 
         def report_issues():
             self.feedback=(context,issues)
@@ -261,7 +266,7 @@ class EditController(pya.QObject):
                             plans,self.owner.route_clearance(runtime),self.owner.route_mode(runtime))
             except (ValueError,RuntimeError) as error:
                 if self.resizing:
-                    affected=[j for j in self.junctions if any(n in modified for n,_ in j[0])]
+                    affected=[j for j in self.junctions if any(n in modified for n,_,_ in j[0])]
                     issues=component_follow.unresolved(runtime,after,affected,str(error))
                     report_issues(); return
                 restore=before
@@ -288,7 +293,7 @@ class EditController(pya.QObject):
                         target=next(wg for wg in runtime.definition.process.waveguides if wg.pair('core')==bridge['layer'])
                         cell=runtime.router.create_cell(context['layout'],path,runtime.router.get_default_radius(),target)
                         inst=self.top.insert(pya.DCellInstArray(cell.cell_index(),pya.DTrans()))
-                        refs=[route_links.reference((locate(self.top,after[n]),),name) for n,name in bridge['refs']]
+                        refs=[route_links.reference((locate(self.top,after[n]),),name,(member,)) for n,name,member in bridge['refs']]
                         route_links.attach_references(inst,refs,self.owner.route_mode(runtime))
                     self.view.add_missing_layers()
             except Exception as error:
@@ -297,7 +302,7 @@ class EditController(pya.QObject):
                     with edit_transaction(self.view, description):
                         apply_native()
                     restore=after
-                    affected=[j for j in self.junctions if any(n in modified for n,_ in j[0])]
+                    affected=[j for j in self.junctions if any(n in modified for n,_,_ in j[0])]
                     current=[dict(s,inst=locate(self.top,s)) for s in after]
                     issues=component_follow.unresolved(runtime,current,affected,str(error))
                     report_issues(); return
@@ -310,9 +315,11 @@ class EditController(pya.QObject):
             self.busy=False
             if restore is not None and (self.resizing or bridges):
                 selection=[]
-                for n in self.edit_selection:
+                for n,member in self.edit_selection:
                     selected=pya.ObjectInstPath(); selected.cv_index=context['cell_view'].index()
-                    selected.append_path(pya.InstElement(locate(self.top,restore[n])))
+                    selected.top=self.top.cell_index()
+                    inst=locate(self.top,restore[n])
+                    selected.append_path(pya.InstElement(inst,*member) if member is not None else pya.InstElement(inst))
                     selection.append(selected)
                 self.view.object_selection=selection
 
