@@ -68,13 +68,16 @@ def show_issues(context, issues, markers):
         markers.append(marker)
 
 
-def plan(runtime, top, before, after, junctions, gap):
+def plan(runtime, top, before, after, junctions, gap, mode='manhattan'):
     """Plan each route independently; report connections that need manual work."""
-    modified = {n for n, (a, b) in enumerate(zip(before, after)) if a['params'] != b['params']}
+    relocated = {n for n, (a, b) in enumerate(zip(before, after))
+                 if a['trans'] != b['trans'] or a['array'] != b['array']}
+    modified = relocated | {n for n, (a, b) in enumerate(zip(before, after)) if a['params'] != b['params']}
     modified = {n for n in modified if before[n]['route'] is None}
     dbu = top.layout().dbu
     current = {}
     plans, bridges, issues, groups = {}, [], [], {}
+    budget = SearchBudget()
 
     def lookup(ref, old):
         n, name, member = ref
@@ -85,18 +88,18 @@ def plan(runtime, top, before, after, junctions, gap):
         matches = [p for p in current[key] if p['name'] == name]
         return matches
 
-    def port(ref, old):
+    def port(ref, old, reroute):
         matches = lookup(ref, old)
         if len(matches) != 1:
             raise ValueError('A connected port was removed or renamed.')
         new = matches[0]
         if (new['source'] != 'metadata' or new['layer'] != old['layer'] or abs(new['width']-old['width']) > 1e-9
                 or new['port_type'] != old['port_type']
-                or abs((new['angle_deg']-old['angle_deg']+180) % 360-180) > 1e-6):
+                or (not reroute and abs((new['angle_deg']-old['angle_deg']+180) % 360-180) > 1e-6)):
             raise ValueError('Connected port width, layer or direction changed.')
         dx, dy = (b-a for a, b in zip(xy(old), xy(new)))
         angle = math.radians(old['angle_deg'])
-        if abs(-dx*math.sin(angle)+dy*math.cos(angle)) > dbu:
+        if not reroute and abs(-dx*math.sin(angle)+dy*math.cos(angle)) > dbu:
             raise ValueError('The port moved sideways.')
         return new
 
@@ -105,15 +108,19 @@ def plan(runtime, top, before, after, junctions, gap):
             continue
         route = next((n for n, _, _ in refs if before[n]['route'] is not None), None)
         groups.setdefault((route, index if route is None else None), []).append((refs, old))
-    obstacles, added = {}, {}
+    affected_routes = {n for n, _ in groups if n is not None}
+    obstacles, added, checks = {}, {}, []
     for (route_index, _), group in groups.items():
         state = before[route_index]['route'] if route_index is not None else None
         points = list(state['points']) if state else None
+        angles = [state['a'], state['b']] if state else None
+        reroute = any(n in relocated for refs, _ in group for n, _, _ in refs)
         touched = False
         try:
             for refs, old in group:
-                new = tuple(port(ref, p) for ref, p in zip(refs, old))
-                if all(math.dist(xy(a), xy(b)) <= dbu for a, b in zip(old, new)):
+                new = tuple(port(ref, p, reroute) for ref, p in zip(refs, old))
+                if all(math.dist(xy(a), xy(b)) <= dbu and
+                       abs((a['angle_deg']-b['angle_deg']+180) % 360-180) <= 1e-6 for a, b in zip(old, new)):
                     continue
                 touched = True
                 if state:
@@ -122,10 +129,11 @@ def plan(runtime, top, before, after, junctions, gap):
                     if before[route_index]['params'] != after[route_index]['params']:
                         raise ValueError('The route was also edited.')
                     side = next(k for k, (n, _, _) in enumerate(refs) if n == route_index)
-                    matches = [k for k in (0, -1) if math.dist(points[k], xy(old[side])) <= dbu]
+                    matches = [k for k in (0, -1) if math.dist(state['points'][k], xy(old[side])) <= dbu]
                     if len(matches) != 1:
                         raise ValueError('Cannot identify the route endpoint.')
                     points[matches[0]] = xy(new[1-side])
+                    angles[0 if matches[0] == 0 else 1] = new[1-side]['angle_deg']
                 else:
                     points = [xy(p) for p in new]
                     layer = (new[0]['layer']['layer'], new[0]['layer']['datatype'])
@@ -133,35 +141,50 @@ def plan(runtime, top, before, after, junctions, gap):
                     angles = [p['angle_deg'] for p in new]
             if not touched:
                 continue
+            if (state is None and math.dist(points[0], points[-1]) <= dbu and
+                    abs((angles[0]-angles[1]) % 360-180) <= 1e-6):
+                continue
             if state:
                 layer, width = state['layer'], state['width']
-                angles = [state['a'], state['b']]
             if layer not in {wg.pair('core') for wg in runtime.definition.process.waveguides}:
                 raise ValueError('No waveguide definition for this layer.')
-            # A shortening must stop before the first bend and keep its tangent.
-            # Use distance tolerances because placed origins are DBU-quantized.
-            for end, near, angle in ((0, 1, angles[0]), (-1, -2, angles[1])):
-                dx, dy = (b-a for a, b in zip(points[end], points[near]))
-                radians = math.radians(angle)
-                if dx*math.cos(radians)+dy*math.sin(radians) <= dbu or abs(-dx*math.sin(radians)+dy*math.cos(radians)) > 2*dbu:
-                    raise ValueError('The connection needs rerouting.')
             radius = state['radius'] if state else runtime.router.get_default_radius()
-            sampled, length = centerline(points, radius)
-            candidate = Route(tuple(points), length)
-            key = layer, route_index
-            if key not in obstacles:
-                obstacles[key] = occupied(top, layer, () if state is None else (after[route_index]['inst'],))
-            scene = RoutingScene(obstacles[key] + added.get(layer, pya.Region()), dbu, width, radius,
-                                 [(points[0], angles[0]), (points[-1], angles[1])], gap)
-            if not scene.clear(candidate):
-                raise ValueError('The connection is obstructed.')
+            if layer not in obstacles:
+                obstacles[layer] = occupied(top, layer, [after[n]['inst'] for n in affected_routes])
+            ends = [(points[0], angles[0]), (points[-1], angles[1])]
+            scene = RoutingScene(obstacles[layer] + added.get(layer, pya.Region()), dbu, width, radius, ends, gap)
+            if reroute:
+                route_mode = state['data'].get('mode', 'manhattan') if state else mode
+                candidate = scene.plan(points[0], angles[0], points[-1], angles[1], route_mode, budget=budget)
+                sampled, _ = centerline(candidate.points, radius)
+            else:
+                # Dimension edits retain the guide's interior bends and tangents.
+                for end, near, angle in ((0, 1, angles[0]), (-1, -2, angles[1])):
+                    dx, dy = (b-a for a, b in zip(points[end], points[near]))
+                    radians = math.radians(angle)
+                    if dx*math.cos(radians)+dy*math.sin(radians) <= dbu or abs(-dx*math.sin(radians)+dy*math.cos(radians)) > 2*dbu:
+                        raise ValueError('The connection needs rerouting.')
+                sampled, length = centerline(points, radius)
+                candidate = Route(tuple(points), length)
+                if not scene.clear(candidate):
+                    raise ValueError('The connection is obstructed.')
             if state:
                 plans[route_index] = candidate
             else:
-                bridges.append(dict(refs=refs, points=points, width=width, layer=layer))
+                bridges.append(dict(refs=refs, points=candidate.points, width=width, layer=layer))
             added[layer] = added.get(layer, pya.Region()) + region(sampled, width, dbu)
+            checks.append((candidate, layer, width, radius, ends))
         except (ValueError, RuntimeError) as error:
             issues.extend(unresolved(runtime, after, group, str(error)))
+    if affected_routes - plans.keys():
+        # Unchanged or failed guides remain in the layout. Validate the batch
+        # against them before committing any repairs, including new bridges.
+        retained = {}
+        for candidate, layer, width, radius, ends in checks:
+            if layer not in retained:
+                retained[layer] = occupied(top, layer, [after[n]['inst'] for n in plans])
+            if not RoutingScene(retained[layer], dbu, width, radius, ends, gap).clear(candidate):
+                raise ValueError('The connection is obstructed by a route that could not be updated.')
     return plans, bridges, issues
 
 

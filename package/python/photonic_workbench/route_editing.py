@@ -258,7 +258,8 @@ class EditController(pya.QObject):
                 bridges=[]
                 if self.resizing:
                     if not self.owner.follow.isChecked(): return
-                    plans,bridges,issues=component_follow.plan(runtime,self.top,before,after,self.junctions,self.owner.route_clearance(runtime))
+                    plans,bridges,issues=component_follow.plan(runtime,self.top,before,after,self.junctions,
+                        self.owner.route_clearance(runtime),self.owner.route_mode(runtime))
                 else:
                     plans=plan_repairs(self.top,before,after,self.owner.follow.isChecked(),self.owner.shove.isChecked(),self.owner.route_clearance(runtime))
                     if self.owner.follow.isChecked():
