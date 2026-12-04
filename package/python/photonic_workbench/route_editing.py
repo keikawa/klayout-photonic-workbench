@@ -12,6 +12,7 @@ from . import route_links
 from .layout_helpers import edit_transaction
 from .route_geometry import RoutingScene, occupied, centerline, region
 from .route_planner import Route, SearchBudget
+from . import component_resize
 
 
 def route_state(inst):
@@ -150,6 +151,7 @@ class EditController(pya.QObject):
         super().__init__()
         self.owner,self.view,self.manager=owner,view,manager
         self.before=None; self.top=None; self.busy=False; self.closed=False
+        self.resize_junctions=None
         self.canvas=None
         self.bind()
         self.timer=pya.QTimer(); self.timer.setSingleShot(True); self.timer.timeout=self.finish
@@ -161,7 +163,7 @@ class EditController(pya.QObject):
             self.canvas=self.view.widget().findChild('canvas')
             if self.canvas is not None: self.canvas.installEventFilter(self)
 
-    def begin(self):
+    def begin(self, resize=False):
         if self.before is not None or self.busy: return
         try:
             runtime=self.owner.current_runtime()
@@ -171,12 +173,23 @@ class EditController(pya.QObject):
         if context is None or context['layout_view']!=self.view: return
         self.top=context['top_cell']
         if self.top.is_library_cell() or self.top.is_pcell_variant(): return
-        self.before=snapshot(self.top)
+        before=snapshot(self.top)
+        junctions=component_resize.connections(runtime,before) if resize else None
         self.shapes=tuple((l,tuple(s.to_s() for s in self.top.shapes(l).each())) for l in self.top.layout().layer_indexes())
+        self.before=before
+        self.resize_junctions=junctions
+        self.resize_selection=[]
+        if resize:
+            for selected in self.view.object_selection:
+                if selected.is_cell_inst() and selected.path_length()==1:
+                    inst=next(selected.each_inst()).inst()
+                    self.resize_selection.extend(n for n,s in enumerate(before) if s['inst']==inst)
 
     def eventFilter(self,obj,event):
         if self.closed or self.busy or self.view._destroyed(): return False
         kind=event.type()
+        if kind==pya.QEvent.MouseButtonDblClick:
+            self.owner.property_edits.watch()
         if kind not in (pya.QEvent.KeyPress,pya.QEvent.MouseButtonPress,pya.QEvent.MouseButtonRelease): return False
         if kind==pya.QEvent.KeyPress and (event.key()==pya.Qt.Key_Escape.to_i() or
             (event.key() in (pya.Qt.Key_Z.to_i(),pya.Qt.Key_Y.to_i()) and event.modifiers() & pya.Qt.ControlModifier)):
@@ -212,16 +225,26 @@ class EditController(pya.QObject):
         modified=[n for n,(a,b) in enumerate(zip(before,after)) if changed(a,b)]
         if not modified: return
         self.busy=True
+        restore=None
         try:
             try:
-                plans=plan_repairs(self.top,before,after,self.owner.follow.isChecked(),self.owner.shove.isChecked(),self.owner.route_clearance(runtime))
+                bridges=[]
+                if self.resize_junctions is not None:
+                    if not self.owner.follow.isChecked(): return
+                    plans,bridges=component_resize.plan(runtime,self.top,before,after,self.resize_junctions,self.owner.route_clearance(runtime))
+                else:
+                    plans=plan_repairs(self.top,before,after,self.owner.follow.isChecked(),self.owner.shove.isChecked(),self.owner.route_clearance(runtime))
             except (ValueError,RuntimeError) as error:
+                restore=before
+                if self.resize_junctions is not None: self.view.object_selection=[]
                 self.manager.undo()
                 self.manager.transaction('Rejected waveguide edit'); self.manager.commit()
                 self.owner.status.setText('Edit cancelled: '+str(error)); return
-            if not plans: return
+            if not plans and not bridges: return
             # Replace the just-finished native edit, preserving one-step Undo.
             description=self.manager.transaction_for_undo()
+            restore=before
+            if self.resize_junctions is not None: self.view.object_selection=[]
             self.manager.undo()
             try:
                 with edit_transaction(self.view, description+' + waveguides'):
@@ -233,11 +256,28 @@ class EditController(pya.QObject):
                         inst=locate(self.top,after[n] if n in modified else before[n]); width=after[n]['route']['width']
                         path=pya.DPath([pya.DPoint(*p) for p in route.points],width).transformed(inst.dcplx_trans.inverted())
                         inst.change_pcell_parameter('path_obj',path)
+                    for bridge in bridges:
+                        path=pya.DPath([pya.DPoint(*p) for p in bridge['points']],bridge['width'])
+                        target=next(wg for wg in runtime.definition.process.waveguides if wg.pair('core')==bridge['layer'])
+                        cell=runtime.router.create_cell(context['layout'],path,runtime.router.get_default_radius(),target)
+                        inst=self.top.insert(pya.DCellInstArray(cell.cell_index(),pya.DTrans()))
+                        refs=[route_links.reference((locate(self.top,after[n]),),name) for n,name in bridge['refs']]
+                        route_links.attach_references(inst,refs,self.owner.route_mode(runtime))
+                    self.view.add_missing_layers()
             except Exception as error:
                 self.owner.status.setText('Edit cancelled: '+str(error))
                 return
-            self.owner.status.setText('Updated %d waveguide(s) · Ctrl+Z undoes the whole edit'%len(plans))
-        finally: self.busy=False
+            restore=after
+            self.owner.status.setText('Updated %d waveguide(s) · Ctrl+Z undoes the whole edit'%(len(plans)+len(bridges)))
+        finally:
+            self.busy=False
+            if restore is not None and self.resize_junctions is not None:
+                selection=[]
+                for n in self.resize_selection:
+                    selected=pya.ObjectInstPath(); selected.cv_index=context['cell_view'].index()
+                    selected.append_path(pya.InstElement(locate(self.top,restore[n])))
+                    selection.append(selected)
+                self.view.object_selection=selection
 
     def close(self):
         if self.closed: return

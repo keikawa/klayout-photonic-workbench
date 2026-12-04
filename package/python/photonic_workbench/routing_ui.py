@@ -13,6 +13,7 @@ from .route_geometry import RoutingScene, occupied
 from . import route_links
 from .route_editing import EditController, route_state
 from .route_properties import selected_route, edit_route
+from .component_resize import PropertyEdits
 
 MODE = 'photonic_workbench_route'
 
@@ -423,7 +424,7 @@ class RoutingToolbar:
         app=pya.Application.instance()
         self.follow.setChecked(app.get_config('photonic_workbench.follow')!='false')
         self.shove.setChecked(app.get_config('photonic_workbench.shove')=='true')
-        self.follow.setToolTip('Keep connected waveguides attached after Move. One Undo restores the whole edit.')
+        self.follow.setToolTip('Keep connections when moving components or shortening them. One Undo restores the whole edit.')
         self.shove.setToolTip('After Partial/Move, reroute obstructing unfixed Workbench waveguides. Cancel the edit if no clear route fits.')
         for field,name in ((self.follow,'follow'),(self.shove,'shove')):
             self.toolbar.addWidget(field)
@@ -438,6 +439,7 @@ class RoutingToolbar:
         self.toolbar.addWidget(self.status)
         self.updating = False
         self.factory = RouteFactory(self)
+        self.property_edits = PropertyEdits(self)
         self.timer = pya.QTimer()
         self.timer.timeout = self.refresh
         self.timer.start(500)
@@ -610,6 +612,7 @@ class RoutingToolbar:
 
     def close(self):
         self.timer.stop()
+        self.property_edits.close()
         self.timer._destroy()
         for plugin in self.factory.plugins:
             if not plugin._destroyed():

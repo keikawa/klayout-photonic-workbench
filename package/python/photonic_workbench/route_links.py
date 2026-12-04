@@ -74,6 +74,9 @@ def resolve(top, ref):
 
 
 def attach(inst, start, end, mode):
-    data={'id':uuid.uuid4().hex,'ends':[reference(start.chain,start.port_name),
-                                      reference(end.chain,end.port_name)],'mode':mode,'fixed':False}
+    attach_references(inst,[reference(start.chain,start.port_name),reference(end.chain,end.port_name)],mode)
+
+
+def attach_references(inst, refs, mode):
+    data={'id':uuid.uuid4().hex,'ends':refs,'mode':mode,'fixed':False}
     write(inst,data)

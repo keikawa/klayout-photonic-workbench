@@ -99,6 +99,8 @@ try:
     report["crossing"] = check_crossing(expected_home)
     from check_route_editing import check_route_editing
     report['route_editing'] = check_route_editing(expected_home)
+    from check_component_resize import check_component_resize
+    report['component_resize'] = check_component_resize(expected_home)
     from check_route_properties import check_route_properties
     report['route_properties'] = check_route_properties(expected_home)
     from check_partial_properties import check_partial_properties
