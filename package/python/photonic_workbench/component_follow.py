@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Repair axial connections after PCell edits without vetoing those edits."""
+"""Preserve component connections during native Move and PCell edits."""
 import math
 import pya
 from .netlist import connect_ports
 from .route_geometry import RoutingScene, occupied, centerline, region
-from .route_planner import Route
+from .route_planner import Route, SearchBudget
 from .view_markers import box_marker, screen_scale
 
 
@@ -151,6 +151,54 @@ def plan(runtime, top, before, after, junctions, gap):
         except (ValueError, RuntimeError) as error:
             issues.extend(unresolved(runtime, after, group, str(error)))
     return plans, bridges, issues
+
+
+def direct_moves(runtime, top, before, after, junctions, repairs, gap, mode):
+    """Route junctions that had no waveguide before the components moved."""
+    bridges, issues, bases, reserved = [], [], {}, {}
+    moved = {n for n, (a, b) in enumerate(zip(before, after)) if a['trans'] != b['trans']}
+    budget = SearchBudget()
+    radius, dbu = runtime.router.get_default_radius(), top.layout().dbu
+    for refs, old in junctions:
+        if not any(n in moved for n, _ in refs) or any(before[n]['route'] for n, _ in refs):
+            continue
+        try:
+            new = []
+            for (n, name), previous in zip(refs, old):
+                ports = runtime.extractor._ports(after[n]['inst'].cell, after[n]['trans'])
+                matches = [p for p in ports if p['name'] == name]
+                if len(matches) != 1:
+                    raise ValueError('A connected port was removed or renamed.')
+                p = matches[0]
+                if (p['source'] != 'metadata' or p['layer'] != previous['layer']
+                        or abs(p['width']-previous['width']) > 1e-9 or p['port_type'] != previous['port_type']):
+                    raise ValueError('Connected port width or layer changed.')
+                new.append(p)
+            if math.dist(xy(new[0]), xy(new[1])) <= dbu:
+                if abs((new[0]['angle_deg']-new[1]['angle_deg']) % 360-180) > 1e-6:
+                    raise ValueError('Connected ports no longer face each other.')
+                continue
+            budget.check()
+            layer = (new[0]['layer']['layer'], new[0]['layer']['datatype'])
+            if layer not in {wg.pair('core') for wg in runtime.definition.process.waveguides}:
+                raise ValueError('No waveguide definition for this layer.')
+            if layer not in bases:
+                bases[layer] = occupied(top, layer, [after[n]['inst'] for n in repairs])
+                for n, route in repairs.items():
+                    state = after[n]['route']
+                    if state['layer'] == layer:
+                        samples, _ = centerline(route.points, state['radius'])
+                        bases[layer] += region(samples, state['width'], dbu)
+            ends = [(xy(p), p['angle_deg']) for p in new]
+            scene = RoutingScene(bases[layer] + reserved.get(layer, pya.Region()), dbu,
+                                 new[0]['width'], radius, ends, gap)
+            route = scene.plan(*ends[0], *ends[1], mode, budget=budget)
+            bridges.append(dict(refs=refs, points=route.points, width=new[0]['width'], layer=layer))
+            samples, _ = centerline(route.points, radius)
+            reserved[layer] = reserved.get(layer, pya.Region()) + region(samples, new[0]['width'], dbu)
+        except (ValueError, RuntimeError) as error:
+            issues.extend(unresolved(runtime, after, [(refs, old)], str(error)))
+    return bridges, issues
 
 
 class PropertyEdits(pya.QObject):

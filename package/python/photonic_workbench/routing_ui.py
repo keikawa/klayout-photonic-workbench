@@ -13,7 +13,7 @@ from .route_geometry import RoutingScene, occupied
 from . import route_links
 from .route_editing import EditController, route_state
 from .route_properties import selected_route, edit_route
-from .component_resize import PropertyEdits
+from .component_follow import PropertyEdits
 
 MODE = 'photonic_workbench_route'
 

@@ -83,7 +83,7 @@ def check_component_resize(output):
     native(pick(top,0),15)
     assert pick(top,0).pcell_parameters_by_name()['length']==15
     assert route_state(wires(top)[0])['points']==((15,0),(20,0)),tb.status.text
-    assert not editor.resize_markers
+    assert not editor.feedback_markers
     mw.menu().action('edit_menu.undo').trigger();events()
     assert pick(top,0).pcell_parameters_by_name()['length']==10
     assert route_state(wires(top)[0])['points']==((10,0),(20,0))
@@ -94,14 +94,14 @@ def check_component_resize(output):
         resize(pick(top,0),field,value)
         assert pick(top,0).pcell_parameters_by_name()[field]==value,tb.status.text
         assert route_state(wires(top)[0])['points']==((10,0),(20,0))
-        assert editor.resize_markers and 'Dimensions updated' in tb.status.text
+        assert editor.feedback_markers and 'Dimensions updated' in tb.status.text
         mw.menu().action('edit_menu.undo').trigger();events()
         assert pick(top,0).pcell_parameters_by_name()[field]==(10 if field=='length' else .5)
-        assert not editor.resize_markers
+        assert not editor.feedback_markers
     wire=wires(top)[0];data=route_links.record(wire);data['fixed']=True;route_links.write(wire,data)
     resize(pick(top,0),'length',5)
     assert pick(top,0).pcell_parameters_by_name()['length']==5,tb.status.text
-    assert route_state(wires(top)[0])['points']==((10,0),(20,0)) and editor.resize_markers
+    assert route_state(wires(top)[0])['points']==((10,0),(20,0)) and editor.feedback_markers
     mw.menu().action('edit_menu.undo').trigger();events()
     result['unsupported_edits_preserved']=True
     tb.follow.setChecked(False)
@@ -125,7 +125,7 @@ def check_component_resize(output):
     mw.menu().action('edit_menu.undo').trigger();events()
     resize(pick(top,0),'length',27)
     assert pick(top,0).pcell_parameters_by_name()['length']==27
-    assert route_state(wires(top)[0])['points']==points and editor.resize_markers
+    assert route_state(wires(top)[0])['points']==points and editor.feedback_markers
     mw.menu().action('edit_menu.undo').trigger();events()
     result['bends_preserved']=True
 
@@ -183,17 +183,17 @@ def check_component_resize(output):
     top.shapes(ly.layer(0,0)).insert(pya.DBox(14,-1,16,1))
     resize(left,'length',10)
     assert not wires(top) and pick(top,0).pcell_parameters_by_name()['length']==10,tb.status.text
-    assert editor.resize_markers
+    assert editor.feedback_markers
     mw.menu().action('edit_menu.undo').trigger();events()
-    assert pick(top,0).pcell_parameters_by_name()['length']==20 and not editor.resize_markers
+    assert pick(top,0).pcell_parameters_by_name()['length']==20 and not editor.feedback_markers
     top,left,right=fixture('RESIZE_FAILED_CREATE')
     from unittest.mock import patch
     with patch.object(rt.router,'create_cell',side_effect=RuntimeError('Creation failed')):
         resize(left,'length',10)
     assert not wires(top) and pick(top,0).pcell_parameters_by_name()['length']==10,tb.status.text
-    assert editor.resize_markers
+    assert editor.feedback_markers
     mw.menu().action('edit_menu.undo').trigger();events()
-    assert pick(top,0).pcell_parameters_by_name()['length']==20 and not editor.resize_markers
+    assert pick(top,0).pcell_parameters_by_name()['length']==20 and not editor.feedback_markers
     mw.menu().action('edit_menu.redo').trigger();events()
     assert pick(top,0).pcell_parameters_by_name()['length']==10 and not wires(top)
     result['obstruction_and_failure_preserve_edit']=True
@@ -210,11 +210,11 @@ def check_component_resize(output):
     lengths=sorted(i.pcell_parameters_by_name()['length'] for i in top.each_inst() if not route_state(i))
     assert lengths==[10,20,20,20.1]
     assert len(wires(top))==1 and route_state(wires(top)[0])['points']==((10,20),(20,20))
-    assert editor.resize_markers and 'Check 1 connection' in tb.status.text
+    assert editor.feedback_markers and 'Check 1 connection' in tb.status.text
     mw.resize(1200,800);view.zoom_box(pya.DBox(-10,-10,60,35));events()
     mw.grab().save(str(output/'resize-feedback.png'))
     mw.menu().action('edit_menu.undo').trigger();events()
-    assert not wires(top) and not editor.resize_markers
+    assert not wires(top) and not editor.feedback_markers
     assert all(i.pcell_parameters_by_name()['length']==20 for i in top.each_inst())
     result['independent_repairs_and_small_growth']=True
     rt.router.watcher.timer.start(500)

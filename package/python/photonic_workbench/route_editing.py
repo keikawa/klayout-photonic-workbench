@@ -12,7 +12,7 @@ from . import route_links
 from .layout_helpers import edit_transaction
 from .route_geometry import RoutingScene, occupied, centerline, region
 from .route_planner import Route, SearchBudget
-from . import component_resize
+from . import component_follow
 from .view_markers import clear_markers
 
 
@@ -152,9 +152,9 @@ class EditController(pya.QObject):
         super().__init__()
         self.owner,self.view,self.manager=owner,view,manager
         self.before=None; self.top=None; self.busy=False; self.closed=False
-        self.resize_junctions=None
-        self.resize_markers=[]
-        self.resize_feedback=None
+        self.resizing=False; self.junctions=[]
+        self.feedback_markers=[]
+        self.feedback=None
         self._clear_feedback=self.clear_feedback
         view.on_cellview_changed += self._clear_feedback
         view.on_active_cellview_changed += self._clear_feedback
@@ -181,16 +181,16 @@ class EditController(pya.QObject):
         self.top=context['top_cell']
         if self.top.is_library_cell() or self.top.is_pcell_variant(): return
         before=snapshot(self.top)
-        junctions=component_resize.connections(runtime,before) if resize else None
+        junctions=component_follow.connections(runtime,before) if resize or self.owner.follow.isChecked() else []
         self.shapes=tuple((l,tuple(s.to_s() for s in self.top.shapes(l).each())) for l in self.top.layout().layer_indexes())
         self.before=before
-        self.resize_junctions=junctions
-        self.resize_selection=[]
-        if resize:
+        self.resizing=resize; self.junctions=junctions
+        self.edit_selection=[]
+        if resize or self.owner.follow.isChecked():
             for selected in self.view.object_selection:
                 if selected.is_cell_inst() and selected.path_length()==1:
                     inst=next(selected.each_inst()).inst()
-                    self.resize_selection.extend(n for n,s in enumerate(before) if s['inst']==inst)
+                    self.edit_selection.extend(n for n,s in enumerate(before) if s['inst']==inst)
 
     def eventFilter(self,obj,event):
         if self.closed or self.busy or self.view._destroyed(): return False
@@ -201,6 +201,8 @@ class EditController(pya.QObject):
         if kind==pya.QEvent.KeyPress and (event.key()==pya.Qt.Key_Escape.to_i() or
             (event.key() in (pya.Qt.Key_Z.to_i(),pya.Qt.Key_Y.to_i()) and event.modifiers() & pya.Qt.ControlModifier)):
             self.before=None; self.timer.stop(); return False
+        if kind==pya.QEvent.MouseButtonPress and self.view.mode_name() in ('move','partial'):
+            self.clear_feedback()
         if not (self.owner.follow.isChecked() or self.owner.shove.isChecked()): return False
         if self.view.mode_name() not in ('move','partial'): return False
         if kind==pya.QEvent.MouseButtonPress: self.begin()
@@ -241,22 +243,26 @@ class EditController(pya.QObject):
                 inst.dcplx_trans=desired['trans']
 
         def report_issues():
-            self.resize_feedback=(context,issues)
+            self.feedback=(context,issues)
             self.redraw_feedback()
-            self.owner.status.setText('Dimensions updated · Check %d connection(s)'%len(issues))
+            self.owner.status.setText(('Dimensions updated' if self.resizing else 'Move applied')+
+                                      ' · Check %d connection(s)'%len(issues))
             self.owner.status.setToolTip('\n'.join(dict.fromkeys(i['message'] for i in issues)))
         try:
             try:
                 bridges=[]
-                if self.resize_junctions is not None:
+                if self.resizing:
                     if not self.owner.follow.isChecked(): return
-                    plans,bridges,issues=component_resize.plan(runtime,self.top,before,after,self.resize_junctions,self.owner.route_clearance(runtime))
+                    plans,bridges,issues=component_follow.plan(runtime,self.top,before,after,self.junctions,self.owner.route_clearance(runtime))
                 else:
                     plans=plan_repairs(self.top,before,after,self.owner.follow.isChecked(),self.owner.shove.isChecked(),self.owner.route_clearance(runtime))
+                    if self.owner.follow.isChecked():
+                        bridges,issues=component_follow.direct_moves(runtime,self.top,before,after,self.junctions,
+                            plans,self.owner.route_clearance(runtime),self.owner.route_mode(runtime))
             except (ValueError,RuntimeError) as error:
-                if self.resize_junctions is not None:
-                    affected=[j for j in self.resize_junctions if any(n in modified for n,_ in j[0])]
-                    issues=component_resize.unresolved(runtime,after,affected,str(error))
+                if self.resizing:
+                    affected=[j for j in self.junctions if any(n in modified for n,_ in j[0])]
+                    issues=component_follow.unresolved(runtime,after,affected,str(error))
                     report_issues(); return
                 restore=before
                 self.manager.undo()
@@ -268,7 +274,7 @@ class EditController(pya.QObject):
             # Replace the just-finished native edit, preserving one-step Undo.
             description=self.manager.transaction_for_undo()
             restore=before
-            if self.resize_junctions is not None: self.view.object_selection=[]
+            if self.resizing or bridges: self.view.object_selection=[]
             self.manager.undo()
             try:
                 with edit_transaction(self.view, description+' + waveguides'):
@@ -286,14 +292,14 @@ class EditController(pya.QObject):
                         route_links.attach_references(inst,refs,self.owner.route_mode(runtime))
                     self.view.add_missing_layers()
             except Exception as error:
-                if self.resize_junctions is not None:
-                    # Repair failure must never discard the accepted PCell edit.
+                if self.resizing or bridges:
+                    # Bridge creation failure must preserve the native edit.
                     with edit_transaction(self.view, description):
                         apply_native()
                     restore=after
-                    affected=[j for j in self.resize_junctions if any(n in modified for n,_ in j[0])]
+                    affected=[j for j in self.junctions if any(n in modified for n,_ in j[0])]
                     current=[dict(s,inst=locate(self.top,s)) for s in after]
-                    issues=component_resize.unresolved(runtime,current,affected,str(error))
+                    issues=component_follow.unresolved(runtime,current,affected,str(error))
                     report_issues(); return
                 self.owner.status.setText('Edit cancelled: '+str(error))
                 return
@@ -302,23 +308,23 @@ class EditController(pya.QObject):
             if issues: report_issues()
         finally:
             self.busy=False
-            if restore is not None and self.resize_junctions is not None:
+            if restore is not None and (self.resizing or bridges):
                 selection=[]
-                for n in self.resize_selection:
+                for n in self.edit_selection:
                     selected=pya.ObjectInstPath(); selected.cv_index=context['cell_view'].index()
                     selected.append_path(pya.InstElement(locate(self.top,restore[n])))
                     selection.append(selected)
                 self.view.object_selection=selection
 
     def clear_feedback(self, *args):
-        clear_markers(self.resize_markers)
-        self.resize_feedback=None
+        clear_markers(self.feedback_markers)
+        self.feedback=None
 
     def redraw_feedback(self):
-        clear_markers(self.resize_markers)
-        if self.resize_feedback is not None:
-            context,issues=self.resize_feedback
-            component_resize.show_issues(context,issues,self.resize_markers)
+        clear_markers(self.feedback_markers)
+        if self.feedback is not None:
+            context,issues=self.feedback
+            component_follow.show_issues(context,issues,self.feedback_markers)
 
     def close(self):
         if self.closed: return
