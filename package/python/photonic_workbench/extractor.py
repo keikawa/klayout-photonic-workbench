@@ -7,7 +7,7 @@ import pya
 
 from .layer_conventions import SYSTEM_LAYERS
 from .ports import read_ports, REMOVED_KEY
-from .component_records import record_shapes, is_component
+from .component_records import read_records, is_component
 
 
 def _shapes(cell, pair):
@@ -19,16 +19,20 @@ def _xy(point):
     return {"x": float(point.x), "y": float(point.y)}
 
 
-def _record(shape):
-    value = json.loads(shape.text.string)
+def _record(record):
+    value = json.loads(record[0])
     if (not isinstance(value, dict) or value.get("version") != 1
             or not isinstance(value.get("component"), str) or not value["component"].strip()
             or not isinstance(value.get("domains"), list)
             or not all(isinstance(d, str) for d in value["domains"])
             or not isinstance(value.get("params"), dict)):
-        raise ValueError("Expected a COMPREC v1 object with component, domains and params.")
+        raise ValueError("Expected a component v1 object with component, domains and params.")
     # Python's JSON decoder accepts NaN/Infinity, but export must be strict JSON.
     json.dumps(value, allow_nan=False)
+    position = value.get("position", {"x": 0., "y": 0.})
+    if (not isinstance(position, dict) or not all(isinstance(position.get(k), (int, float))
+            and math.isfinite(position[k]) for k in ("x", "y"))):
+        raise ValueError("Invalid component position.")
     return value
 
 
@@ -88,7 +92,7 @@ class Extractor:
             if cell.cell_index() in ancestors:
                 issue("error", "recursive_hierarchy", "Recursive cell hierarchy.", path)
                 return
-            records = record_shapes(cell)
+            records = read_records(cell)
             try:
                 ports = self._ports(cell, transform)
             except (ValueError, KeyError, TypeError, AttributeError) as error:
@@ -110,11 +114,15 @@ class Extractor:
                 if payload is None:
                     payload = dict(component=cell.basic_name(), domains=sorted({p["domain"] for p in ports}), params={}, version=None)
                     issue("warning", "no_component_record", "Port-bearing cell has no component record; parameters are unavailable.", path)
+                position = payload.get("position", {"x": 0., "y": 0.})
+                local_position = pya.DPoint(position["x"], position["y"])
+                if records and records[0][1] is not None:
+                    local_position = records[0][1]
                 comp = dict(component_id=path, component=payload["component"], cell=cell.name,
                     domains=payload["domains"], params=payload["params"], version=payload["version"],
                     placement=dict(**_xy(transform.disp), angle_deg=transform.angle % 360,
                                    mirror=transform.is_mirror(), magnification=transform.mag),
-                    comprec_position=_xy(transform * (records[0].dtext.trans * pya.DPoint())) if records else _xy(transform.disp),
+                    comprec_position=_xy(transform * local_position),
                     ports=ports)
                 if "paths" in payload:
                     comp["paths"] = payload["paths"]

@@ -4,6 +4,8 @@ import json
 import pya
 from .layer_conventions import SYSTEM_LAYERS
 
+RECORD_KEY = "photonic_workbench:component"
+
 
 def _encode_parameter(value):
     if isinstance(value, pya.LayerInfo):
@@ -27,19 +29,42 @@ def add_component_record(cell, layer, component, domains, params, position=None,
         payload["paths"] = paths
     if position is None:
         position = pya.DPoint(0, 0)
-    text = pya.DText(json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(',', ':'), default=_encode_parameter),
-                     pya.DTrans(0, False, position.x, position.y))
-    text.halign = 1
-    text.valign = 1
-    text.size = 1.0
-    cell.shapes(layer).insert(text)
-
-
-def record_shapes(cell):
-    """Local nonempty component declarations; do not create missing layers."""
+    payload["position"] = {"x": position.x, "y": position.y}
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                         separators=(',', ':'), default=_encode_parameter, allow_nan=False)
+    cell.add_meta_info(pya.LayoutMetaInfo(RECORD_KEY, encoded, "", True))
+    # The legacy layer argument remains accepted for existing PDK recipes.
     index = cell.layout().find_layer(*SYSTEM_LAYERS["system.comprec"])
-    return [] if index is None else [s for s in cell.shapes(index).each()
+    if index is not None:
+        cell.shapes(index).clear()
+
+
+def read_records(cell):
+    """Read the live library definition, or persisted data and legacy text."""
+    while cell.is_library_cell():
+        cell = cell.library().layout().cell(cell.library_cell_index())
+    value = cell.meta_info_value(RECORD_KEY)
+    if value is not None:
+        return [(value, None)]
+    index = cell.layout().find_layer(*SYSTEM_LAYERS["system.comprec"])
+    return [] if index is None else [(s.text.string, s.dtext.trans * pya.DPoint())
+                                    for s in cell.shapes(index).each()
                                     if s.is_text() and s.text.string.strip()]
+
+
+def synchronize_layout(layout, libraries):
+    """Persist component data on library proxies for ordinary Save/Save As."""
+    ids = {library.id() for library in libraries}
+    for cell in layout.each_cell():
+        if not cell.is_library_cell() or cell.library().id() not in ids:
+            continue
+        source = cell
+        while source.is_library_cell():
+            source = source.library().layout().cell(source.library_cell_index())
+        cell.remove_meta_info(RECORD_KEY)
+        value = source.meta_info_value(RECORD_KEY)
+        if value is not None:
+            cell.add_meta_info(pya.LayoutMetaInfo(RECORD_KEY, value, "", True))
 
 
 def is_component(cell, ports, records=None):
@@ -48,4 +73,4 @@ def is_component(cell, ports, records=None):
     Ports on an unrecorded parent are aliases of its descendants, not another
     component. Callers may supply records already read for validation.
     """
-    return bool(record_shapes(cell) if records is None else records) or (bool(ports) and not any(cell.each_inst()))
+    return bool(read_records(cell) if records is None else records) or (bool(ports) and not any(cell.each_inst()))

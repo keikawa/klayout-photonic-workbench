@@ -5,7 +5,7 @@ import pya
 from .layout_helpers import get_active_context
 from .pdk import load_pcells
 from .technology import prepare_technology
-from . import trench, commands, router, extractor, ports, save_hooks
+from . import trench, commands, router, extractor, ports, save_hooks, component_records
 
 _runtimes = {}
 _default = None
@@ -114,6 +114,7 @@ def prepare_save(layout):
     libraries = [library for runtime in _runtimes.values()
                  for library in (runtime.pcell_library, runtime.router.library)]
     ports.synchronize_layout(layout, libraries)
+    component_records.synchronize_layout(layout, libraries)
 
 
 def install(default_definition):

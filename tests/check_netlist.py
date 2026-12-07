@@ -6,8 +6,8 @@ import math
 from unittest.mock import patch
 import pya
 from photonic_workbench.extractor import Extractor
-from photonic_workbench.component_records import add_component_record
-from photonic_workbench.ports import add_port, synchronize_layout, _write_port
+from photonic_workbench.component_records import add_component_record, RECORD_KEY
+from photonic_workbench.ports import add_port, _write_port
 from photonic_workbench.netlist import write_export
 from photonic_workbench.extraction_ui import create_dialog
 from photonic_workbench import runtime
@@ -168,9 +168,12 @@ def check_netlist(output_dir):
         if case == "geometry":
             top.shapes(core).insert(pya.DBox(20, 0, 30, .5))
         elif case == "record":
+            s.remove_meta_info(RECORD_KEY)
             s.shapes(record).clear()
             s.shapes(record).insert(pya.DText("[]", pya.DTrans()))
         elif case == "flatten":
+            s.shapes(record).insert(pya.DText(s.meta_info_value(RECORD_KEY), pya.DTrans()))
+            s.remove_meta_info(RECORD_KEY)
             place(top, s, 10)
             top.flatten(True)
         else:
@@ -199,7 +202,7 @@ def check_netlist(output_dir):
     assert real["valid"] and len(real["nets"]) == 2, real
     route_record = next(c for c in real["components"] if c["component"] == "PolygonWG")
     assert abs(route_record["params"]["length"] - 25.123) < 1e-10
-    synchronize_layout(ly, [rt.pcell_library, rt.router.library])
+    runtime.prepare_save(ly)
     filename = output_dir / "netlist-roundtrip.gds"
     ly.write(str(filename))
     readback = pya.Layout()

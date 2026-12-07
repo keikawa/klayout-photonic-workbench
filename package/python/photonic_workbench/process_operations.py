@@ -2,6 +2,7 @@
 """Layout operations following Workbench layer-type conventions."""
 import pya
 from .ports import remove_port_metadata
+from .component_records import RECORD_KEY
 from .layer_conventions import DATATYPES, SYSTEM_LAYERS
 
 
@@ -10,6 +11,7 @@ def cleanup_cell(cell, layout, process, kind):
     targets = {layer.pair(purpose) for layer in process.layers for purpose in purposes
                if purpose in DATATYPES[layer.kind]}
     if kind == "helpers":
+        cell.remove_meta_info(RECORD_KEY)
         targets.update(SYSTEM_LAYERS.values())
     remove_port_metadata(cell)
     cleared = []

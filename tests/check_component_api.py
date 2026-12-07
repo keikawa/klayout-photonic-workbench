@@ -4,7 +4,7 @@ import json
 import math
 import pya
 from photonic_workbench.ports import add_port
-from photonic_workbench.component_records import add_component_record, component_domains
+from photonic_workbench.component_records import add_component_record, component_domains, RECORD_KEY
 from check_geometry import shape_snapshot
 
 
@@ -75,7 +75,8 @@ def check_component_api():
     add_component_record(cell, record_layer, "Example", domains,
         {"layer": pya.LayerInfo(7, 0), "position": pya.DPoint(1.25, 2),
          "box": pya.DBox(0, 0, 1, 2), "enabled": True, "optional": None})
-    record = json.loads(next(cell.shapes(layout.layer(record_layer)).each()).text.string)
+    record = json.loads(cell.meta_info_value(RECORD_KEY))
+    assert cell.shapes(layout.layer(record_layer)).is_empty()
     assert record["params"] == {"layer": "7/0", "position": {"x": 1.25, "y": 2},
         "box": {"left": 0, "bottom": 0, "right": 1, "top": 2}, "enabled": True, "optional": None}
     before = shape_snapshot(cell)

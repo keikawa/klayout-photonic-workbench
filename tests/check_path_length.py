@@ -140,9 +140,6 @@ def check_path_length(output):
             transformed=ly.create_cell("TRACE_"+name)
             place(cell,37,59,37,2,parent=transformed,mirror=True)
             check_traces(rt.extractor.netlist(ly,transformed))
-            # Compact analytic arcs remain comfortably within a GDS text record.
-            for shape in cell.shapes(ly.layer(pya.LayerInfo(104,9))).each():
-                if shape.is_text(): assert len(shape.text.string.encode("utf-8"))<16000
     # Waveguides carry their actual centerlines too: no polygon fallback and
     # no chord from port to port across a curved guide.
     waveguide_cells=[straight,bend]+[pcell(name,**params) for name,params,_ in cases]
