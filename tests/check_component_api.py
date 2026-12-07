@@ -71,20 +71,20 @@ def check_component_api():
     domains = component_domains([pya.LayerInfo(7, 0), pya.LayerInfo(7, 6), pya.LayerInfo(42, 0)],
                                 {(7, 0): "OPTICAL", (7, 6): "OPTICAL"})
     assert domains == ["OPTICAL", "L42D0"]
-    record_layer = pya.LayerInfo(104, 9)
-    add_component_record(cell, record_layer, "Example", domains,
+    add_component_record(cell, "Example", domains,
         {"layer": pya.LayerInfo(7, 0), "position": pya.DPoint(1.25, 2),
          "box": pya.DBox(0, 0, 1, 2), "enabled": True, "optional": None})
     record = json.loads(cell.meta_info_value(RECORD_KEY))
-    assert cell.shapes(layout.layer(record_layer)).is_empty()
+    assert layout.find_layer(104, 9) is None
     assert record["params"] == {"layer": "7/0", "position": {"x": 1.25, "y": 2},
         "box": {"left": 0, "bottom": 0, "right": 1, "top": 2}, "enabled": True, "optional": None}
     before = shape_snapshot(cell)
     try:
-        add_component_record(cell, record_layer, "Bad", [], {"unsupported": object()})
+        add_component_record(cell, "Bad", [], {"unsupported": object()})
     except TypeError:
         pass
     else:
         raise AssertionError("Unsupported parameter silently stringified")
     assert shape_snapshot(cell) == before
+    assert json.loads(cell.meta_info_value(RECORD_KEY)) == record
     return dict(status="passed", port_units=True, port_labels=True, obsolete_signature_rejected=True, component_records=True)

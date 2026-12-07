@@ -2,9 +2,10 @@
 """Workbench component-record v1 encoding shared by components and routes."""
 import json
 import pya
-from .layer_conventions import SYSTEM_LAYERS
 
 RECORD_KEY = "photonic_workbench:component"
+# Read and strip declarations from files written before cell metadata was used.
+LEGACY_RECORD_LAYER = (104, 9)
 
 
 def _encode_parameter(value):
@@ -23,20 +24,13 @@ def component_domains(layer_infos, domain_by_layer):
         "L%dD%d" % (layer.layer, layer.datatype)) for layer in layer_infos))
 
 
-def add_component_record(cell, layer, component, domains, params, position=None, *, paths=None):
+def add_component_record(cell, component, domains, params, *, paths=None):
     payload = {"component": str(component), "domains": list(domains), "params": params, "version": 1}
     if paths is not None:
         payload["paths"] = paths
-    if position is None:
-        position = pya.DPoint(0, 0)
-    payload["position"] = {"x": position.x, "y": position.y}
     encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True,
                          separators=(',', ':'), default=_encode_parameter, allow_nan=False)
     cell.add_meta_info(pya.LayoutMetaInfo(RECORD_KEY, encoded, "", True))
-    # The legacy layer argument remains accepted for existing PDK recipes.
-    index = cell.layout().find_layer(*SYSTEM_LAYERS["system.comprec"])
-    if index is not None:
-        cell.shapes(index).clear()
 
 
 def read_records(cell):
@@ -45,9 +39,9 @@ def read_records(cell):
         cell = cell.library().layout().cell(cell.library_cell_index())
     value = cell.meta_info_value(RECORD_KEY)
     if value is not None:
-        return [(value, None)]
-    index = cell.layout().find_layer(*SYSTEM_LAYERS["system.comprec"])
-    return [] if index is None else [(s.text.string, s.dtext.trans * pya.DPoint())
+        return [value]
+    index = cell.layout().find_layer(*LEGACY_RECORD_LAYER)
+    return [] if index is None else [s.text.string
                                     for s in cell.shapes(index).each()
                                     if s.is_text() and s.text.string.strip()]
 

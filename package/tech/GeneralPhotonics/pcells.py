@@ -37,7 +37,7 @@ def register_pcells(layout, process, layers, defaults):
                 trace = traces.get(tuple(path["ports"]))
                 if trace:
                     path["trace"] = reflected(trace, scale=pcell.layout.dbu)
-        add_component_record(pcell.cell, layers["system.comprec"], component,
+        add_component_record(pcell.cell, component,
                              component_domains(domain_layers, domain_by_layer), params, paths=paths)
 
     def join_arms(arms, pairs):

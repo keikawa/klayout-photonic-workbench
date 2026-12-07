@@ -214,7 +214,7 @@ def register_pcells(layout, process, layers, defaults):
     cell = layout.create_cell("Custom")
     add_port(cell, "A", pya.DPoint(0, 0), 0, PORT_WIDTH,
              layers["system.text"], layers["OPTICAL.port"])
-    add_component_record(cell, layers["system.comprec"], "Custom", ["OPTICAL"], {})
+    add_component_record(cell, "Custom", ["OPTICAL"], {})
 """, encoding="utf-8")
     (custom_dir / "process.json").write_text(json.dumps(dict(schema_version=3, id="independent",
         version="1", layers={"OPTICAL": dict(type="waveguide", layer=60000)})), encoding="utf-8")

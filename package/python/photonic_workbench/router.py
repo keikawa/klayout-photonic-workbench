@@ -24,7 +24,6 @@ class RouterTools:
 def create_router(pdk, get_active_context):
     process = pdk.process
     layers = {role: pya.LayerInfo(*pair) for role, pair in process.layer_map.items()}
-    COMPREC_LAYER = layers["system.comprec"]
     routes = process.waveguides
     path_routes = {route.pair("path"): route for route in routes}
     layer_domains = {pair: route.name for route in routes
@@ -93,7 +92,6 @@ def create_router(pdk, get_active_context):
             guide_layer_idx = self.guide_layer_layer
             text_layer_idx = self.text_layer_layer
             warning_layer_idx = self.layout.layer(layers["system.warning"])
-            comprec_layer_idx = self.layout.layer(COMPREC_LAYER)
 
             self.cell.shapes(guide_layer_idx).insert(path)
 
@@ -217,11 +215,9 @@ def create_router(pdk, get_active_context):
 
             add_component_record(
                 self.cell,
-                comprec_layer_idx,
                 ROUTER_COMPONENT_NAME,
                 component_domains([self.target_layer], layer_domains),
                 {'radius': radius_val, 'width': width, 'length': total_length, 'bend90_count': bend90_count},
-                pts[0],
                 paths=[dict(ports=["1", "2"], kind="waveguide", length_um=total_length, trace=trace)],
             )
 

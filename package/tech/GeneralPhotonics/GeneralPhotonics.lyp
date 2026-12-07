@@ -381,15 +381,6 @@
    <source>system.prohibit</source>
   </group-members>
   <group-members>
-   <frame-color>#c2c2c2</frame-color>
-   <fill-color>#c2c2c2</fill-color>
-   <dither-pattern>I1</dither-pattern>
-   <width>1</width>
-   <visible>false</visible>
-   <name>COMPREC</name>
-   <source>system.comprec</source>
-  </group-members>
-  <group-members>
    <frame-color>#f09d18</frame-color>
    <fill-color>#f09d18</fill-color>
    <dither-pattern>I9</dither-pattern>

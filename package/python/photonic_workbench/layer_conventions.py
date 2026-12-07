@@ -11,7 +11,7 @@ DATATYPES = MappingProxyType({
 SYSTEM_LAYERS = MappingProxyType({
     "system.text": (100, 9), "system.floor": (101, 9),
     "system.nodmy": (102, 9), "system.prohibit": (103, 9),
-    "system.comprec": (104, 9), "system.warning": (998, 9), "system.error": (999, 9),
+    "system.warning": (998, 9), "system.error": (999, 9),
 })
 
 

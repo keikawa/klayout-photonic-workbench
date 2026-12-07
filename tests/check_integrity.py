@@ -25,7 +25,7 @@ def check_integrity(output):
     device.insert(pya.DCellInstArray(guide.cell_index(), pya.DTrans()))
     for name, x, angle in (("in", 0, 180), ("out", 10, 0)):
         add_port(device, name, pya.DPoint(x, 0), angle, .5, pya.LayerInfo(100, 9), pya.LayerInfo(*wg.pair("port")))
-    add_component_record(device, pya.LayerInfo(104, 9), "AtomicDevice", [wg.name], {})
+    add_component_record(device, "AtomicDevice", [wg.name], {})
     top.insert(pya.DCellInstArray(device.cell_index(), pya.DTrans(), pya.DVector(20, 0), pya.DVector(0, 20), 2, 1))
     bounds = pya.DBox(-1000, -1000, 1000, 1000)
 

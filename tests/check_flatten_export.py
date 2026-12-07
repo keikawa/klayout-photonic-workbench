@@ -16,6 +16,8 @@ def check_flatten_export(ns, output_dir):
     cv.cell = top
     component = layout.create_cell('WG_MMI1x2', ns.definition.component_library, {})
     top.insert(pya.DCellInstArray(component.cell_index(), pya.DTrans(15., 20.)))
+    # Legacy recognition text is stripped from flattened copies too.
+    top.shapes(layout.layer(104, 9)).insert(pya.DText('{"component":"Legacy"}', pya.DTrans()))
     source = output_dir / 'flatten-source.gds'
     view.save_as(view.active_cellview_index, str(source), pya.SaveLayoutOptions())
     context = dict(main_window=mw, layout_view=view, layout=layout, top_cell=top)
@@ -32,7 +34,7 @@ def check_flatten_export(ns, output_dir):
         core = pya.Region(top.begin_shapes_rec(layout.layer(0, 0)))
         exported = pya.Region(flat.begin_shapes_rec(restored.layer(0, 0)))
         assert (core ^ exported).is_empty()
-        for pair in (*SYSTEM_LAYERS.values(), (0, 1), (0, 2)):
+        for pair in (*SYSTEM_LAYERS.values(), (104, 9), (0, 1), (0, 2)):
             index = restored.find_layer(*pair)
             assert index is None or flat.shapes(index).is_empty()
     # Cancel the save dialog; no export or source edit takes place.

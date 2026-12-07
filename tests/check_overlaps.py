@@ -65,7 +65,7 @@ def check_overlaps(output):
     atomic = ly.create_cell('ATOMIC_CROSSING')
     put(atomic)
     put(atomic, x=5, y=-5, angle=90)
-    add_component_record(atomic, pya.LayerInfo(104,9), 'CrossingDevice', ['WG0'], {})
+    add_component_record(atomic, 'CrossingDevice', ['WG0'], {})
     device_top = top('DEVICE_TOP')
     put(device_top, atomic)
     assert not overlaps(device_top), 'Do not inspect a declared device interior'

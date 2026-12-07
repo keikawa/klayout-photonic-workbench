@@ -10,6 +10,11 @@ from photonic_workbench.process_operations import cleanup_cell
 
 def check_component_metadata(output_dir):
     rt = runtime.current_runtime()
+    assert (104, 9) not in rt.definition.process.layer_map.values()
+    for library in (rt.pcell_library, rt.router.library):
+        assert library.layout().find_layer(104, 9) is None
+    style = Path(pya.Technology.technology_by_name(rt.definition.technology).eff_layer_properties_file()).read_text(encoding='utf-8')
+    assert 'COMPREC' not in style and '104/9' not in style
     mw = pya.Application.instance().main_window()
     cv = mw.create_layout(rt.definition.technology, 1)
     view, ly = mw.current_view(), cv.layout()
@@ -17,7 +22,7 @@ def check_component_metadata(output_dir):
     device = ly.create_cell('WG_Straight', rt.definition.component_library, dict(length=10.))
     top.insert(pya.DCellInstArray(device.cell_index(), pya.DTrans()))
     index = ly.find_layer(104, 9)
-    assert index is None or device.shapes(index).is_empty()
+    assert index is None
     for suffix in ('gds', 'oas'):
         file = Path(output_dir)/('component-metadata.'+suffix)
         options = pya.SaveLayoutOptions()
@@ -39,9 +44,13 @@ def check_component_metadata(output_dir):
     # Repeated production replaces one declaration rather than accumulating it.
     static = ly.create_cell('STATIC_RECORD')
     for length in (10., 20.):
-        add_component_record(static, pya.LayerInfo(104,9), 'Test', ['WG0'], {'length': length})
+        add_component_record(static, 'Test', ['WG0'], {'length': length})
     assert len(read_records(static)) == 1
-    assert json.loads(read_records(static)[0][0])['params']['length'] == 20.
+    assert json.loads(read_records(static)[0])['params']['length'] == 20.
+    legacy = static.meta_info_value(RECORD_KEY)
+    static.remove_meta_info(RECORD_KEY)
+    static.shapes(ly.layer(104, 9)).insert(pya.DText(legacy, pya.DTrans(5., 7.)))
+    assert read_records(static) == [legacy]
     cleanup_cell(static, ly, rt.definition.process, 'helpers')
     assert not read_records(static)
     # Native Flatten removes child identity along with child hierarchy.

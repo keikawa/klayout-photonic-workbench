@@ -31,7 +31,7 @@ def check_netlist(output_dir):
         cell.shapes(core).insert(pya.DBox(0, -width / 2, length, width / 2))
         add_port(cell, "1", pya.DPoint(0, 0), 180, width, text, helper)
         add_port(cell, "2", pya.DPoint(length, 0), 0, width, text, helper)
-        add_component_record(cell, record, name, [wg.name], dict(length=length, width=width))
+        add_component_record(cell, name, [wg.name], dict(length=length, width=width))
         return cell
 
     def place(top, cell, x=0, y=0, angle=0, mirror=False, mag=1):
