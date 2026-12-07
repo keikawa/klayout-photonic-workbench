@@ -112,7 +112,7 @@ def install():
     menu.insert_item("@toolbar.end", "photonic_workbench_extract", extract_action)
     for name, title in (
         ("trench", "Generate Trench Copy"),
-        ("flatten", "Flatten Instances and Remove Helpers"),
+        ("flatten", "Save Flattened Copy"),
     ):
         _add_action(name, title, lambda name=name: runtime.run_command(name))
     _add_action(MENU_ID, "About / Environment", show_info)

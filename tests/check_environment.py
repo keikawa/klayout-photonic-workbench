@@ -67,6 +67,8 @@ try:
     ns = pwb.runtime.current_runtime()
     report["menu_lifecycle"] = "passed"
     report["geometry"] = check_geometry(ns, expected_home)
+    from check_flatten_export import check_flatten_export
+    report["flatten_export"] = check_flatten_export(ns, expected_home)
     from check_port_persistence import check_port_persistence
     report["port_persistence"] = check_port_persistence(expected_home)
     from check_process_json import check_process_json
