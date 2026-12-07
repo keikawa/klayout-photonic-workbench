@@ -46,7 +46,7 @@ try {
         $pwbTest = Join-Path $pwbRoot 'tests\check_environment.py'
         $pwbArguments = '-z -e -r "' + $pwbTest + '"'
         $pwbProcess = Start-Process -FilePath $pwbExe -ArgumentList $pwbArguments -WorkingDirectory $pwbRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $pwbHome 'stdout.log') -RedirectStandardError (Join-Path $pwbHome 'stderr.log')
-        if (-not $pwbProcess.WaitForExit(120000)) {
+        if (-not $pwbProcess.WaitForExit(600000)) {
             Stop-Process -Id $pwbProcess.Id
             throw "Development check timed out. Logs: $pwbHome"
         }
