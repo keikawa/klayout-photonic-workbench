@@ -1307,16 +1307,22 @@ def register_pcells(layout, process, layers, defaults):
             self.param("width",            self.TypeDouble, "Waveguide width (µm)", default=defaults.width_um)
             self.param("radius",           self.TypeDouble, "Bend radius (um)", default=defaults.bend_radius_um)
             self.param("taper_length",     self.TypeDouble, "Taper length (µm)", default=2.0)
-            self.param("taper_end_width",  self.TypeDouble, "Taper end width (µm)", default=0.6)
+            self.param("taper_end_width",  self.TypeDouble, "Input taper end width (µm)", default=0.6)
             self.param("mmi_width",        self.TypeDouble, "MMI width (µm)", default=1.8)
             self.param("mmi_length",       self.TypeDouble, "MMI length (µm)", default=2.6)
             self.param("separation",       self.TypeDouble, "Separation (µm)", default=0.45)
             self.param("layer",            self.TypeLayer,  "Layer", default=layers["WG0.core"])
             self.param("ports", self.TypeBoolean, "Add Ports", default=True)
             self.param("use_sbend",        self.TypeBoolean, "Use S-Bend", default=False)
+            self.param("output_taper_end_width", self.TypeDouble, "Output taper end width (µm)", default=-1.0)
 
         def display_text_impl(self):
             return f"MMI1x2(W={self.width:.2f}, MMI={self.mmi_width:.2f}×{self.mmi_length:.2f})"
+
+        def coerce_parameters_impl(self):
+            # Existing cells omit the new parameter and retain their shared taper width.
+            if self.output_taper_end_width < 0:
+                self.output_taper_end_width = self.taper_end_width
 
         def produce_impl(self):
             clear_port_metadata(self.cell)
@@ -1351,7 +1357,7 @@ def register_pcells(layout, process, layers, defaults):
 
             # --- Taper out ---
             tmp_taper_out = temp_layout.create_cell("TAPER_OUT_TMP")
-            draw_taper(tmp_taper_out, temp_layer_index, taper_w, w, tap_l)
+            draw_taper(tmp_taper_out, temp_layer_index, self.output_taper_end_width / dbu, w, tap_l)
             taper_region_out = pya.Region(tmp_taper_out.begin_shapes_rec(temp_layer_index))
             for trans in [
                 pya.ICplxTrans(1.0, 0, False, mmi_l / 2,  sep),
@@ -1430,7 +1436,7 @@ def register_pcells(layout, process, layers, defaults):
             arms = {"1": [line((-mmi_l/2,0),(-x1-offset_x-r,0))],
                     "2": reflected(right,1,-1), "3": right}
             pairs = {pair: physical_length for pair in [("1", "2"), ("1", "3")]}
-            record_component(self, "WG_MMI1x2", [self.layer], ['width', 'radius', 'taper_length', 'taper_end_width', 'mmi_width', 'mmi_length', 'separation', 'use_sbend'], pairs=pairs, traces=join_arms(arms,pairs))
+            record_component(self, "WG_MMI1x2", [self.layer], ['width', 'radius', 'taper_length', 'taper_end_width', 'output_taper_end_width', 'mmi_width', 'mmi_length', 'separation', 'use_sbend'], pairs=pairs, traces=join_arms(arms,pairs))
 
 
     class WG_Microring(pya.PCellDeclarationHelper):
