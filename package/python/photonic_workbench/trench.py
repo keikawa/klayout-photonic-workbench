@@ -13,6 +13,11 @@ def read_trench_width_um(pdk):
     return width if math.isfinite(width) and width > 0 else DEFAULT_TRENCH_WIDTH_UM
 
 
+def read_corner_radius_um(pdk, width_um):
+    radius = read_float_config(pdk.setting_key('trench_corner_radius_um'), width_um / 2)
+    return min(max(radius, 0), width_um) if math.isfinite(radius) else width_um / 2
+
+
 def sanitize_filename_part(text):
     s = ''.join(ch if (ch.isalnum() or ch in ('-', '_', '.')) else '_' for ch in str(text))
     s = s.strip('._')
@@ -39,7 +44,7 @@ def build_output_path(src_cv, top_cell):
     return str(out_dir / out_name)
 
 
-def generate_trench_copy(context, trench_width_um, pdk, output_path=None):
+def generate_trench_copy(context, trench_width_um, pdk, output_path=None, *, corner_radius_um=None):
     layout = context['layout']
     top = context['top_cell']
     mw = context['main_window']
@@ -52,7 +57,7 @@ def generate_trench_copy(context, trench_width_um, pdk, output_path=None):
 
     work_top.flatten(True)
     cleanup_cell(work_top, work_layout, pdk.process, 'helpers')
-    generate_trenches(work_top, work_layout, pdk.process, trench_width_um)
+    generate_trenches(work_top, work_layout, pdk.process, trench_width_um, corner_radius_um)
 
     src_cv = context['layout_view'].active_cellview()
     out_path = str(output_path) if output_path is not None else build_output_path(src_cv, top)
@@ -61,7 +66,7 @@ def generate_trench_copy(context, trench_width_um, pdk, output_path=None):
     options.set_format_from_filename(out_path)
     work_layout.write(out_path, options)
 
-    mw.message(f'トレンチ生成後レイアウトを保存しました: {out_path}', 10000)
+    mw.message(f'Saved trench layout: {out_path}', 10000)
 
 
 def run(context, pdk):
@@ -74,12 +79,21 @@ def run(context, pdk):
     width.setRange(0.001, 1.0e6)
     width.setValue(read_trench_width_um(pdk))
     form.addRow('Trench width [µm]:', width)
+    radius = pya.QDoubleSpinBox(dialog)
+    radius.setObjectName('trench_corner_radius_um')
+    radius.setDecimals(3)
+    radius.setRange(0, width.value)
+    radius.setSingleStep(0.1)
+    radius.setValue(read_corner_radius_um(pdk, width.value))
+    width.valueChanged = lambda value: radius.setMaximum(value)
+    form.addRow('Outer boundary radius [µm]:', radius)
     buttons = pya.QDialogButtonBox(pya.Qt.Horizontal, dialog)
     buttons.setStandardButtons(pya.QDialogButtonBox.Ok | pya.QDialogButtonBox.Cancel)
     buttons.accepted = dialog.accept
     buttons.rejected = dialog.reject
     form.addRow(buttons)
     if dialog.exec_():
-        generate_trench_copy(context, width.value, pdk)
+        generate_trench_copy(context, width.value, pdk, corner_radius_um=radius.value)
         write_float_config(pdk.setting_key('trench_width_um'), width.value)
+        write_float_config(pdk.setting_key('trench_corner_radius_um'), radius.value)
         pya.Application.instance().commit_config()

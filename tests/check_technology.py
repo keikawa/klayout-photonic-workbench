@@ -97,7 +97,8 @@ def check_operation_settings(output_dir):
     mw = app.main_window()
     general = load_pdk(BUNDLED_PDK_FILE)
     keys = [general.setting_key("default_bend_radius_um"),
-            general.setting_key("trench_width_um")]
+            general.setting_key("trench_width_um"),
+            general.setting_key("trench_corner_radius_um")]
     previous = [app.get_config(key) for key in keys]
     timer = pya.QTimer()
     timer.setSingleShot(True)
@@ -125,6 +126,7 @@ def check_operation_settings(output_dir):
     try:
         settings.write_float_config(keys[0], 7)
         settings.write_float_config(keys[1], 3)
+        settings.write_float_config(keys[2], 1.2)
         assert settings.read_float_config(keys[0], 0) == 7
         assert trench.read_trench_width_um(general) == 3
         context = {"main_window": mw}
@@ -133,8 +135,12 @@ def check_operation_settings(output_dir):
             output.assert_not_called()
             assert trench.read_trench_width_um(general) == 3
             invoke(lambda: trench.run(context, general), "trench_width_um", 3, 4, True, "trench-settings.png")
-            output.assert_called_once_with(context, 4, general)
+            output.assert_called_once_with(context, 4, general, corner_radius_um=1.2)
             assert trench.read_trench_width_um(general) == 4
+        with patch("photonic_workbench.trench.generate_trench_copy") as output:
+            invoke(lambda: trench.run(context, general), "trench_corner_radius_um", 1.2, .8, True)
+            output.assert_called_once_with(context, 4, general, corner_radius_um=.8)
+            assert trench.read_corner_radius_um(general, 4) == .8
         with patch("photonic_workbench.trench.generate_trench_copy", side_effect=OSError("Test output failure")):
             try:
                 invoke(lambda: trench.run(context, general), "trench_width_um", 4, 5, True)
@@ -143,6 +149,7 @@ def check_operation_settings(output_dir):
             else:
                 raise AssertionError("Output failure was swallowed")
             assert trench.read_trench_width_um(general) == 4
+        assert trench.read_corner_radius_um(general, 4) == .8
     finally:
         timer.stop()
         timer._destroy()
