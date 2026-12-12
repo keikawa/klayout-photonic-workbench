@@ -179,7 +179,7 @@ def check_port_persistence(output_dir):
         paths = sum(sum(s.is_path() for s in cell.shapes(ly2.layer(*wg.pair("port"))).each())
                     for wg in rt.definition.process.waveguides)
         assert len(read_ports(cell)) == paths, name
-    route = ly2.create_cell("PolygonWG_v10", rt.definition.routing_library,
+    route = ly2.create_cell("PolygonWG", rt.definition.routing_library,
                            {"path_obj": pya.DPath([pya.DPoint(0,0),pya.DPoint(20,0),pya.DPoint(20,20)], .5), "radius": 5})
     all_top.insert(pya.CellInstArray(route.cell_index(), pya.Trans()))
     assert len(read_ports(route)) == 2

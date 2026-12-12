@@ -58,7 +58,7 @@ def check_waveguide_defaults(output_dir):
         b = changed_layout.create_cell(name, changed.definition.component_library, {})
         assert shape_snapshot(a) == shape_snapshot(b), name
     assert general.router.get_default_radius() == 5. and changed.router.get_default_radius() == 10.
-    direct = changed_layout.create_cell('PolygonWG_v10', changed.definition.routing_library, {})
+    direct = changed_layout.create_cell('PolygonWG', changed.definition.routing_library, {})
     assert direct.pcell_parameters_by_name()['radius'] == 10.
     assert direct.pcell_parameters_by_name()['path_obj'].width == .8
 

@@ -42,9 +42,9 @@ try:
     libraries = list(pya.Library.library_names())
     report["libraries"] = libraries
     assert "PhotonicsKit_PCells" not in libraries
-    assert "PolygonWGLib_v10" not in libraries
     assert "GeneralPhotonics_PCells" in libraries
     assert "GeneralPhotonics_Routing" in libraries
+    assert list(initial_runtime.router.library.layout().pcell_names()) == ["PolygonWG"]
     assert "PhotonicWorkbench_PCells" not in libraries
     assert "PhotonicWorkbench_Routing" not in libraries
     assert "PhotonicWorkbench_Legacy" not in pya.Technology.technology_names()

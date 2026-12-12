@@ -14,10 +14,12 @@ from .route_geometry import RoutingScene, occupied, centerline, region
 from .route_planner import Route, SearchBudget
 from . import component_follow
 from .view_markers import clear_markers
+from .router import ROUTER_PCELL_NAME
 
 
 def route_state(inst):
-    if not inst.is_pcell() or not inst.cell.basic_name().startswith('PolygonWG_v10'): return None
+    if not inst.is_pcell() or inst.cell.pcell_declaration().name() != ROUTER_PCELL_NAME:
+        return None
     if inst.is_regular_array(): return None
     params=inst.pcell_parameters_by_name()
     path=params['path_obj'].transformed(inst.dcplx_trans)

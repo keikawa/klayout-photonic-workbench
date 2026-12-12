@@ -12,6 +12,9 @@ from .layout_helpers import iter_matching_shapes, edit_transaction
 from .route_geometry import rounded_bends
 
 
+ROUTER_PCELL_NAME = 'PolygonWG'
+
+
 @dataclass
 class RouterTools:
     library: object
@@ -30,8 +33,6 @@ def create_router(pdk, get_active_context):
                      for role, pair in process.layer_map.items() if role.startswith(route.name + ".")}
     default_route = routes[0] if routes else None
     ROUTER_LIBRARY_NAME = pdk.routing_library
-    # Stable persisted PCell key; display/record names are independent of it.
-    ROUTER_PCELL_NAME = 'PolygonWG_v10'
     ROUTER_COMPONENT_NAME = 'PolygonWG'
 
     DEFAULT_RADIUS_CONFIG_KEY = pdk.setting_key('default_bend_radius_um')

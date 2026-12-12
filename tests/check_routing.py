@@ -268,8 +268,8 @@ def check_routing(output):
     result['live_mode_switch'] = 'passed'
     click(30, 1)
     assert len(list(top.each_inst())) == 3 and tool.start is None
-    inserted = next(i for i in top.each_inst() if i.cell.basic_name().startswith('PolygonWG_v10'))
-    assert "_v10" not in inserted.cell.pcell_declaration().display_text(inserted.pcell_parameters())
+    inserted = next(i for i in top.each_inst() if i.cell.pcell_declaration().name() == 'PolygonWG')
+    assert inserted.cell.pcell_declaration().display_text(inserted.pcell_parameters()).startswith("PolygonWG(R=")
     assert inserted.pcell_parameters_by_name()['path_obj'].to_s() == expected
     assert inserted.cell.shapes(layout.guiding_shape_layer()).size() == 1
     warning = layout.layer(pya.LayerInfo(*active.definition.process.layer_map['system.warning']))
@@ -327,7 +327,7 @@ def check_routing(output):
     runtime.prepare_save(layout)
     layout.write(str(output / 'routing-result.gds'))
     saved = pya.Layout();saved.read(str(output / 'routing-result.gds'))
-    assert len(read_ports(next(c for c in saved.each_cell() if c.basic_name().startswith('PolygonWG_v10')))) == 2
+    assert len(read_ports(next(c for c in saved.each_cell() if c.basic_name().startswith('PolygonWG')))) == 2
     toolbar.clearance.setValue(2.5)
     old_toolbar = toolbar.toolbar
     pwb.install()
