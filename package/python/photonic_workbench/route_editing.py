@@ -14,11 +14,11 @@ from .route_geometry import RoutingScene, occupied, centerline, region
 from .route_planner import Route, SearchBudget
 from . import component_follow
 from .view_markers import clear_markers
-from .router import ROUTER_PCELL_NAME
+from .router import ROUTER_PCELL_NAMES
 
 
 def route_state(inst):
-    if not inst.is_pcell() or inst.cell.pcell_declaration().name() != ROUTER_PCELL_NAME:
+    if not inst.is_pcell() or inst.cell.pcell_declaration().name() not in ROUTER_PCELL_NAMES:
         return None
     if inst.is_regular_array(): return None
     params=inst.pcell_parameters_by_name()

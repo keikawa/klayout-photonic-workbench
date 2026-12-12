@@ -44,7 +44,7 @@ try:
     assert "PhotonicsKit_PCells" not in libraries
     assert "GeneralPhotonics_PCells" in libraries
     assert "GeneralPhotonics_Routing" in libraries
-    assert list(initial_runtime.router.library.layout().pcell_names()) == ["PolygonWG"]
+    assert set(initial_runtime.router.library.layout().pcell_names()) == {"PolygonWG_v10", "PolygonWG"}
     assert "PhotonicWorkbench_PCells" not in libraries
     assert "PhotonicWorkbench_Routing" not in libraries
     assert "PhotonicWorkbench_Legacy" not in pya.Technology.technology_names()
@@ -69,6 +69,8 @@ try:
     report["geometry"] = check_geometry(ns, expected_home)
     from check_trenches import check_trenches
     report['trench_rounding'] = check_trenches(ns, expected_home)
+    from check_route_names import check_route_names
+    report["route_names"] = check_route_names(ns, expected_home)
     from check_flatten_export import check_flatten_export
     report["flatten_export"] = check_flatten_export(ns, expected_home)
     from check_port_persistence import check_port_persistence

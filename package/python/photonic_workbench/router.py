@@ -12,7 +12,9 @@ from .layout_helpers import iter_matching_shapes, edit_transaction
 from .route_geometry import rounded_bends
 
 
-ROUTER_PCELL_NAME = 'PolygonWG'
+ROUTER_PCELL_NAME = 'PolygonWG_v10'
+# v0.23.17 saved the same PCell under an unversioned key.
+ROUTER_PCELL_NAMES = (ROUTER_PCELL_NAME, 'PolygonWG')
 
 
 @dataclass
@@ -227,7 +229,8 @@ def create_router(pdk, get_active_context):
     library.layout().dbu = pdk.dbu_um
     library.description = 'Waveguide routing'
     if default_route is not None:
-        library.layout().register_pcell(ROUTER_PCELL_NAME, PolygonSmoothWaveguidePCell())
+        for name in ROUTER_PCELL_NAMES:
+            library.layout().register_pcell(name, PolygonSmoothWaveguidePCell())
     library.register(ROUTER_LIBRARY_NAME)
 
 

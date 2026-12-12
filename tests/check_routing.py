@@ -268,7 +268,7 @@ def check_routing(output):
     result['live_mode_switch'] = 'passed'
     click(30, 1)
     assert len(list(top.each_inst())) == 3 and tool.start is None
-    inserted = next(i for i in top.each_inst() if i.cell.pcell_declaration().name() == 'PolygonWG')
+    inserted = next(i for i in top.each_inst() if i.cell.pcell_declaration().name() == 'PolygonWG_v10')
     assert inserted.cell.pcell_declaration().display_text(inserted.pcell_parameters()).startswith("PolygonWG(R=")
     assert inserted.pcell_parameters_by_name()['path_obj'].to_s() == expected
     assert inserted.cell.shapes(layout.guiding_shape_layer()).size() == 1

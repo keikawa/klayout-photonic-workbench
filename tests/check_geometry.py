@@ -115,7 +115,7 @@ def check_geometry(ns, output_dir):
         layout = pya.Layout()
         layout.dbu = 0.001
         path = pya.DPath([pya.DPoint(x, y) for x, y in points], 0.5)
-        cell = layout.create_cell("PolygonWG", router_name, {"path_obj": path, "radius": radius})
+        cell = layout.create_cell("PolygonWG_v10", router_name, {"path_obj": path, "radius": radius})
         if label == "route_radius_warning":
             # Check the R=2 quarter-circle when both straight sections vanish.
             pts = []
