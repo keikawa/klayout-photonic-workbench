@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <salt-grain>
  <name>KLayout-Photonic-Workbench</name>
- <version>0.23.16</version>
+ <version>0.23.17</version>
  <title>KLayout Photonic Workbench</title>
  <doc>• Photonic PCells
 • Automatic waveguide routing
