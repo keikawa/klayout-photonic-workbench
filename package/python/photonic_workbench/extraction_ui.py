@@ -54,8 +54,10 @@ def create_dialog(result, parent):
     save.setObjectName("export_extraction")
     row.addWidget(save)
     close = pya.QPushButton("Close", dialog)
+    close.setObjectName("close_extraction")
     row.addWidget(close)
-    close.clicked = dialog.accept
+    # Let Qt discard clicked(bool)'s argument before calling the zero-argument slot.
+    pya.QObject.connect(close, "2clicked(bool)", dialog, "1accept()")
     status = pya.QLabel("", dialog)
     box.addWidget(status)
 
@@ -88,7 +90,10 @@ def show_extraction(extractor):
     try:
         result = extractor.netlist()
         dialog = create_dialog(result, window)
-        dialog.exec_()
+        try:
+            dialog.exec_()
+        finally:
+            dialog._destroy()
         return result
     except (ValueError, RuntimeError) as error:
         pya.MessageBox.warning("Extract", str(error), pya.MessageBox.Ok)

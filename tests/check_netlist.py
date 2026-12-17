@@ -219,11 +219,17 @@ def check_netlist(output_dir):
     assert restored["valid"] and len(restored["nets"]) == 2 and len(restored["components"]) == 3, restored
     assert [c["params"] for c in restored["components"]] == [c["params"] for c in real["components"]]
 
-    # Dialog builds in native Qt; invalid output cannot be exported as a netlist.
+    # Exercise the actual clicked(bool) signal, including when export is disabled.
     for data in (real, dict(real, valid=False)):
         dialog = create_dialog(data, pya.Application.instance().main_window())
-        assert dialog.findChild("export_extraction").isEnabled() == data["valid"]
-        dialog._destroy()
+        try:
+            assert dialog.findChild("export_extraction").isEnabled() == data["valid"]
+            dialog.show()
+            assert dialog.isVisible()
+            dialog.findChild("close_extraction").click()
+            assert not dialog.isVisible()
+        finally:
+            dialog._destroy()
     return dict(status="passed", array=True, transforms=True, hierarchy=True, explicit_external_ports=True,
                 ambiguity_rejected=True, crossing_not_connected=True, atomic_export=True,
                 full_precision_routes=True, gds_readback=True, native_dialog=True)
