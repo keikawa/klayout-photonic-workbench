@@ -103,13 +103,12 @@ def run_command(name):
         context = runtime.active_context() if runtime else None
         if context is None:
             raise ValueError("Open a layout with a Workbench PDK.")
-    except ValueError as error:
+        if name == "extract":
+            return runtime.extractor.run()
+        handlers = {"trench": trench.run, "flatten": commands.flatten}
+        return handlers[name](context, runtime.definition)
+    except (ValueError, RuntimeError, OSError) as error:
         pya.MessageBox.warning("KLayout Photonic Workbench", str(error), pya.MessageBox.Ok)
-        return
-    if name == "extract":
-        return runtime.extractor.run()
-    handlers = {"trench": trench.run, "flatten": commands.flatten}
-    return handlers[name](context, runtime.definition)
 
 
 def prepare_save(layout):

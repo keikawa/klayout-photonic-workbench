@@ -51,6 +51,12 @@ def check_flatten_export(ns, output_dir):
         pass
     else:
         raise AssertionError('Source overwrite accepted')
+    # Report the same refusal at the UI boundary instead of raising through Qt.
+    with patch.object(pya, 'QFileDialog') as chooser, patch.object(pya, 'MessageBox') as box:
+        chooser.getSaveFileName.return_value = str(source)
+        mw.menu().action("tools_menu.photonic_workbench.flatten").trigger()
+        box.warning.assert_called_once()
+        assert 'different filename' in box.warning.call_args.args[1]
     # A failed write must leave the source editable as well.
     try:
         commands.flatten(context, ns.definition, output_dir/'missing-directory'/'copy.gds')

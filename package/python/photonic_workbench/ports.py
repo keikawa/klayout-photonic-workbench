@@ -52,6 +52,13 @@ def read_ports(cell):
     entries = [m for m in cell.each_meta_info() if m.name.startswith(PORT_PREFIX)]
     if entries and layout.meta_info_value("kfactory:settings:meta_format") != "v3":
         raise ValueError("Unsupported port metadata format in " + cell.name)
+    try:
+        return _decode_ports(layout, entries)
+    except (KeyError, TypeError, AttributeError, ValueError, OverflowError) as error:
+        raise ValueError("Invalid port metadata in " + cell.name) from error
+
+
+def _decode_ports(layout, entries):
     result = []
     for entry in sorted(entries, key=lambda m: int(m.name[len(PORT_PREFIX):])):
         value = entry.value
@@ -60,16 +67,24 @@ def read_ports(cell):
         trans = value.get("dcplx_trans")
         if trans is None:
             trans = pya.DCplxTrans(value["trans"].to_dtype(layout.dbu))
-        result.append(Port(value["name"], trans, xs["width"] * layout.dbu,
-                           enclosure["main_layer"], value["port_type"], value.get("info", {})))
+        port = Port(value["name"], trans, xs["width"] * layout.dbu,
+                    enclosure["main_layer"], value["port_type"], value.get("info", {}))
+        if not (isinstance(port.name, str) and isinstance(port.trans, pya.DCplxTrans)
+                and isinstance(port.layer, pya.LayerInfo) and isinstance(port.info, dict)
+                and math.isfinite(port.width)):
+            raise ValueError("Invalid port fields")
+        result.append(port)
     return result
+
+
+def _check_format(layout):
+    version = layout.meta_info_value("kfactory:settings:meta_format")
+    if version is not None and version != "v3":
+        raise ValueError("Cannot mix KFactory metadata formats: " + str(version))
 
 
 def _write_port(cell, port, index):
     layout = cell.layout()
-    version = layout.meta_info_value("kfactory:settings:meta_format")
-    if version is not None and version != "v3":
-        raise ValueError("Cannot mix KFactory metadata formats: " + str(version))
     width = int(round(port.width / layout.dbu))
     enclosure = "pwb_L%d_D%d" % (port.layer.layer, port.layer.datatype)
     cross_section = enclosure + "_W" + str(width)
@@ -90,11 +105,13 @@ def synchronize_layout(layout, libraries):
     a proxy's entries; source/target DBU may differ. Do not copy layout-local IDs.
     """
     library_ids = {library.id() for library in libraries}
-    for cell in layout.each_cell():
-        if not cell.is_library_cell() or cell.library().id() not in library_ids:
-            continue
+    # Validate the entire set before replacing any saved port records.
+    updates = [(cell, read_ports(cell)) for cell in layout.each_cell()
+               if cell.is_library_cell() and cell.library().id() in library_ids]
+    if any(ports for _, ports in updates):
+        _check_format(layout)
+    for cell, definitions in updates:
         removed = bool(cell.meta_info_value(REMOVED_KEY))
-        definitions = read_ports(cell)
         clear_port_metadata(cell)
         if removed:
             _put(cell, REMOVED_KEY, True)
@@ -137,6 +154,7 @@ def add_port(cell, name, position, direction_deg, width, text_layer, path_layer,
                 width, pya.LayerInfo(helper.layer, 0), port_type,
                 {"pwb_path_length": path_length, "pwb_direction": "outward"})
     index = sum(m.name.startswith(PORT_PREFIX) for m in cell.each_meta_info())
+    _check_format(layout)
     _write_port(cell, port, index)
 
     theta = math.radians(direction_deg)

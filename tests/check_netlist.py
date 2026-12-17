@@ -226,6 +226,12 @@ def check_netlist(output_dir):
             assert dialog.findChild("export_extraction").isEnabled() == data["valid"]
             dialog.show()
             assert dialog.isVisible()
+            if data["valid"]:
+                with patch.object(pya, "FileDialog") as chooser, patch.object(pya, "MessageBox") as box:
+                    chooser.ask_save_file_name.side_effect = RuntimeError("Test dialog failure")
+                    dialog.findChild("export_extraction").click()
+                    box.warning.assert_called_once()
+                    assert dialog.isVisible()
             dialog.findChild("close_extraction").click()
             assert not dialog.isVisible()
         finally:

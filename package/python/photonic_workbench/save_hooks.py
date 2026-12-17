@@ -29,9 +29,15 @@ def install(prepare_layout):
                 continue
             for index in range(view.cellviews()):
                 layout = view.cellview(index).layout()
-                if layout not in seen:
+                if layout in seen:
+                    continue
+                seen.add(layout)
+                try:
                     prepare_layout(layout)
-                    seen.add(layout)
+                except (ValueError, RuntimeError) as error:
+                    # The native Save action proceeds independently of this hook.
+                    pya.MessageBox.warning("Workbench metadata",
+                        "Metadata could not be updated before saving.\n" + str(error), pya.MessageBox.Ok)
 
     for name in ("save", "save_as", "save_all"):
         action = window.menu().action("file_menu." + name)

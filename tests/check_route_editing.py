@@ -281,5 +281,18 @@ def check_route_editing(output):
     ed.begin();assert ed.before is None
     cv.technology=rt.definition.technology
     result['unregistered_technology_untouched']='passed'
+    # A guide with no segment produces an empty PCell.
+    assert route_state(add_route(((0, 0),))) is None
+    # Invalid port references must not escape a native mouse callback.
+    bad = ly.create_cell('INCOMPLETE_PORTS')
+    bad.add_meta_info(pya.LayoutMetaInfo('kfactory:ports:0', {'cross_section': 'missing'}, '', True))
+    top.insert(pya.CellInstArray(bad.cell_index(), pya.Trans()))
+    tb.follow.setChecked(True)
+    for mode in ('move', 'partial'):
+        view.switch_mode(mode)
+        tb.status.setText('')
+        assert not ed.eventFilter(ed.canvas, pya.QEvent(pya.QEvent.MouseButtonPress))
+        assert ed.before is None and bad.name in tb.status.text
+    view.switch_mode('select')
     rt.router.watcher.timer.start(500)
     return result

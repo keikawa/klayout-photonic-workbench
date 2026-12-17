@@ -6,7 +6,11 @@ def check_route_properties(output):
     import photonic_workbench as pwb
     from photonic_workbench import runtime
     from photonic_workbench.route_properties import selected_route
+    # Re-registering tools with layouts open must detach the old mouse filters.
+    previous = [p.editor for p in pwb._routing_toolbar.factory.plugins]
     pwb.install()
+    assert all(editor.closed for editor in previous)
+    assert all(not p._destroyed() for p in pwb._routing_toolbar.factory.plugins)
     mw = pya.Application.instance().main_window()
     mw.show()
     cv = mw.create_layout('GeneralPhotonics', 1)
@@ -136,5 +140,23 @@ def check_route_properties(output):
     assert points==expected.points
     view.switch_mode('select')
     app.set_config(rt.definition.setting_key('routing_mode'),previous_mode)
+    # First protection writes a property, which can move the instance in KLayout.
+    plain = top.insert(pya.DCellInstArray(route.cell_index(), pya.DTrans(0, False, 200., 0.)))
+    select(plain, True)
+    tb.lock_action.trigger()
+    assert tb.lock_action.isChecked() and not view.object_selection[0].is_cell_inst()
+    tb.lock_action.trigger()
+    assert tb.lock_action.isEnabled() and not tb.lock_action.isChecked()
+    first = view.object_selection[0]
+    foreign = top.insert(pya.DCellInstArray(route.cell_index(), pya.DTrans(0, False, 250., 0.)))
+    foreign.set_property(route_links.PROPERTY, "foreign")
+    select(foreign)
+    view.object_selection = [first, view.object_selection[0]]
+    tb.refresh()
+    tb.lock_action.trigger()
+    assert '126' in tb.status.text and not tb.lock_action.isChecked()
+    assert foreign.property(route_links.PROPERTY) == "foreign"
+    assert not any(route_links.record(i).get('fixed') for i in top.each_inst())
+    view.object_selection = []
     tb.refresh()
     return dict(status='passed', drawing_mode_matches_toolbar=True, selection_types=True, isolated_instance=True, defaults_unchanged=True, layer_family=True, undo_redo=True, invalid_radius_rejected=True)

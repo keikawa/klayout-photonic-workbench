@@ -22,8 +22,11 @@ def route_state(inst):
         return None
     if inst.is_regular_array(): return None
     params=inst.pcell_parameters_by_name()
+    if not {'path_obj', 'target_layer', 'radius'} <= params.keys(): return None
+    if not isinstance(params['path_obj'], pya.DPath): return None
     path=params['path_obj'].transformed(inst.dcplx_trans)
     pts=tuple((p.x,p.y) for p in path.each_point())
+    if len(pts) < 2: return None
     a=math.degrees(math.atan2(pts[1][1]-pts[0][1],pts[1][0]-pts[0][0]))
     b=math.degrees(math.atan2(pts[-2][1]-pts[-1][1],pts[-2][0]-pts[-1][0]))
     layer=params['target_layer']
@@ -210,7 +213,12 @@ class EditController(pya.QObject):
             self.clear_feedback()
         if not (self.owner.follow.isChecked() or self.owner.shove.isChecked()): return False
         if self.view.mode_name() not in ('move','partial'): return False
-        if kind==pya.QEvent.MouseButtonPress: self.begin()
+        if kind==pya.QEvent.MouseButtonPress:
+            try:
+                self.begin()
+            except (ValueError, RuntimeError) as error:
+                self.before = None
+                self.owner.status.setText('Automatic repair unavailable: ' + str(error))
         if kind==pya.QEvent.MouseButtonRelease: self.timer.start(0)
         return False
 

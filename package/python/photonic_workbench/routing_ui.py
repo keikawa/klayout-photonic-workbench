@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import math
 import pya
-from .layout_helpers import edit_transaction
+from .layout_helpers import discard_destroyed_plugins, edit_transaction
 from .ports import read_ports
 from .component_records import is_component
 from .view_markers import clear_markers, screen_scale, add_marker, box_marker
@@ -370,6 +370,7 @@ class RouteFactory(pya.PluginFactory):
         self.register(100000, MODE, 'Waveguide', str(Path(__file__).with_name('waveguide.svg')))
 
     def create_plugin(self, manager, dispatcher, view):
+        discard_destroyed_plugins(self.plugins)
         plugin = RouteTool(self.owner, view)
         plugin.editor = EditController(self.owner,view,manager)
         self.plugins.append(plugin)
@@ -474,17 +475,33 @@ class RoutingToolbar:
         if instances: text+=' (%d/%d)'%(count,len(instances))
         self.lock_action.setText(text)
 
-    def toggle_fixed(self,*args):
-        view,instances=self.selected_routes()
-        if not instances: return
-        fixed=not all(route_links.record(i).get('fixed',False) for i in instances)
-        view.transaction('Fix waveguides' if fixed else 'Unfix waveguides')
+    def toggle_fixed(self, *args):
         try:
+            view, instances = self.selected_routes()
+            if not instances:
+                return
             for inst in instances:
-                data=route_links.record(inst); data['fixed']=fixed; route_links.write(inst,data)
-        finally: view.commit()
-        self.refresh_lock()
-        self.status.setText(('Protected from Follow/Shove: ' if fixed else 'Follow/Shove allowed: ')+str(len(instances))+' route(s)')
+                route_links.validate_write(inst)
+            fixed = not all(route_links.record(i).get('fixed', False) for i in instances)
+            selection = list(view.object_selection)
+            cv_index = view.active_cellview().index()
+            with edit_transaction(view, 'Fix waveguides' if fixed else 'Unfix waveguides'):
+                for inst in instances:
+                    # Adding the first property can relocate a hand-drawn route.
+                    paths = [s for s in selection if s.cv_index == cv_index
+                             and s.path_length() == 1 and s.path_nth(0).inst() == inst]
+                    data = route_links.record(inst)
+                    data['fixed'] = fixed
+                    route_links.write(inst, data)
+                    for path in paths:
+                        path.path = [pya.InstElement(inst)]
+            view.object_selection = selection
+            label = 'Protected from Follow/Shove' if fixed else 'Follow/Shove allowed'
+            self.status.setText(f'{label}: {len(instances)} route(s)')
+        except (ValueError, RuntimeError) as error:
+            self.status.setText(str(error))
+        finally:
+            self.refresh_lock()
 
     def active_plugin(self):
         view = self.window.current_view()
@@ -504,11 +521,15 @@ class RoutingToolbar:
         return gap if math.isfinite(gap) and gap>=0 else 2.
 
     def set_clearance(self,value):
-        if not self.updating:
+        if self.updating: return
+        try:
             runtime=self.current_runtime()
             if runtime:
                 pya.Application.instance().set_config(runtime.definition.setting_key('routing_clearance'),str(value))
                 self.update_active_preview()
+        except (ValueError, RuntimeError) as error:
+            self.status.setText(str(error))
+            self.refresh()
 
     def update_active_preview(self):
         plugin = self.active_plugin()

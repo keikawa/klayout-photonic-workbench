@@ -102,15 +102,21 @@ def run(context, pdk):
     buttons.accepted = dialog.accept
     buttons.rejected = dialog.reject
     form.addRow(buttons)
-    if dialog.exec_():
-        try:
-            generate_trench_copy(context, width.value, pdk, corner_radius_um=radius.value)
-        except RuntimeError as error:
-            # KLayout reports the native progress bar's Cancel action as a RuntimeError.
-            if not str(error).startswith("Operation cancelled in RelativeProgress"):
-                raise
-            context['main_window'].message("Trench generation cancelled", 5000)
+    try:
+        if not dialog.exec_():
             return
-        write_float_config(pdk.setting_key('trench_width_um'), width.value)
-        write_float_config(pdk.setting_key('trench_corner_radius_um'), radius.value)
-        pya.Application.instance().commit_config()
+        width_um, radius_um = width.value, radius.value
+    finally:
+        dialog._destroy()
+
+    try:
+        generate_trench_copy(context, width_um, pdk, corner_radius_um=radius_um)
+    except RuntimeError as error:
+        # KLayout reports the native progress bar's Cancel action as a RuntimeError.
+        if not str(error).startswith("Operation cancelled in RelativeProgress"):
+            raise
+        context['main_window'].message("Trench generation cancelled", 5000)
+        return
+    write_float_config(pdk.setting_key('trench_width_um'), width_um)
+    write_float_config(pdk.setting_key('trench_corner_radius_um'), radius_um)
+    pya.Application.instance().commit_config()

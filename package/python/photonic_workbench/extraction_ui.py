@@ -72,13 +72,13 @@ def create_dialog(result, parent):
     def export(*args):
         kind, suffix, pattern = [("netlist", ".netlist.json", "JSON (*.json)"),
             ("components", ".components.csv", "CSV (*.csv)"), ("report", ".extraction.json", "JSON (*.json)")][selector.currentIndex]
-        filename = pya.FileDialog.ask_save_file_name("Export " + selector.currentText, "layout" + suffix, pattern)
-        if not filename:
-            return
         try:
+            filename = pya.FileDialog.ask_save_file_name("Export " + selector.currentText, "layout" + suffix, pattern)
+            if not filename:
+                return
             write_export(result, filename, kind)
             status.setText("Saved: " + filename)
-        except (OSError, ValueError, TypeError) as error:
+        except (OSError, ValueError, TypeError, RuntimeError) as error:
             pya.MessageBox.warning("Export failed", str(error), pya.MessageBox.Ok)
 
     save.clicked = export

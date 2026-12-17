@@ -105,22 +105,29 @@ def check_operation_settings(output_dir):
     errors = []
 
     def invoke(command, field, initial, value, accept, image=None):
+        dialogs = []
         def respond():
             dialog = pya.QApplication.activeModalWidget()
+            dialogs.append(dialog)
             try:
                 spin = dialog.findChild(field)
                 assert spin.value == initial, (field, spin.value, initial)
                 spin.setValue(value)
                 if image:
                     dialog.grab().save(str(output_dir / image))
-                dialog.accept() if accept else dialog.reject()
+                buttons = next(w for w in dialog.children() if isinstance(w, pya.QDialogButtonBox))
+                buttons.button(pya.QDialogButtonBox.Ok if accept else pya.QDialogButtonBox.Cancel).click()
+                assert not dialog.isVisible()
             except Exception as error:
                 errors.append(error)
                 if dialog is not None:
                     dialog.reject()
         timer.timeout = respond
         timer.start(0)
-        command()
+        try:
+            command()
+        finally:
+            assert dialogs and dialogs[0]._destroyed()
         assert not errors, errors
 
     try:

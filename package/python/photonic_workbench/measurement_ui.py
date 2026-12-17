@@ -3,6 +3,7 @@
 from pathlib import Path
 import math
 import pya
+from .layout_helpers import discard_destroyed_plugins
 from .path_length import PathGraph, measurement
 from .path_traces import trace_points
 from .view_markers import clear_markers, screen_scale, add_marker, box_marker
@@ -221,6 +222,7 @@ class MeasureFactory(pya.PluginFactory):
         self.register(100001, MODE, "Length", str(Path(__file__).with_name("measure.svg")))
 
     def create_plugin(self, manager, dispatcher, view):
+        discard_destroyed_plugins(self.plugins)
         tool = MeasureTool(self.owner, view)
         self.plugins.append(tool)
         return tool

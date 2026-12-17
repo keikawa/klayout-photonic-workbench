@@ -16,7 +16,7 @@ def get_active_context(accepts):
         return None
 
     cv = lv.active_cellview()
-    if cv is None or not cv.is_valid():
+    if cv is None or not cv.is_valid() or cv.cell is None:
         return None
     if not accepts(cv.technology):
         return None
@@ -28,6 +28,16 @@ def get_active_context(accepts):
         'layout': cv.layout(),
         'top_cell': cv.cell,
     }
+
+
+def discard_destroyed_plugins(plugins):
+    # Changing another factory can recreate tools while their views stay open.
+    # The old Python callbacks and event filters are still attached to the view.
+    for plugin in plugins[:]:
+        if plugin._destroyed():
+            if not plugin.canvas._destroyed():
+                plugin.close()
+            plugins.remove(plugin)
 
 
 def layer_info_keys(layer_infos):

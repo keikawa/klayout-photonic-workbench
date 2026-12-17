@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pya
+import photonic_workbench as pwb
 
 from photonic_workbench import runtime as runtimes, settings, trench
 from photonic_workbench.process_operations import cleanup_cell
@@ -150,6 +151,10 @@ def check_processes(output_dir):
     mw = pya.Application.instance().main_window()
     cv = mw.create_layout(alternative.technology, 1)
     layout = cv.layout()
+    # A valid view can have layers but no current cell while loading a layout.
+    layout.layer(*roles["WG0.path"])
+    assert runtime.active_context() is None
+    runtime.router.watcher.on_timeout()
     top = layout.create_cell("REMAPPED")
     cv.cell = top
     displayed = {node.name: node for node in mw.current_view().each_layer() if not node.has_children()}
@@ -257,6 +262,9 @@ def register_pcells(layout, process, layers, defaults):
     ct.shapes(ly.layer(0, 2)).insert(pya.DPath([pya.DPoint(0, 0), pya.DPoint(20, 0)], 0.5))
     general_runtime.router.watcher.on_timeout()
     assert not ct.shapes(ly.layer(0, 2)).is_empty()
+    toolbar = pwb._routing_toolbar
+    toolbar.clearance.stepUp()
+    assert not toolbar.clearance.isEnabled()
     try:
         runtimes.current_runtime()
     except ValueError:

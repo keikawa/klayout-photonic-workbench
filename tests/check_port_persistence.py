@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import shutil
+from unittest.mock import patch
 import pya
 import photonic_workbench as pwb
 from photonic_workbench.ports import read_ports, PORT_PREFIX, clear_port_metadata
@@ -78,6 +79,19 @@ def check_port_persistence(output_dir):
     mw.menu().action("file_menu.save").trigger()
     snapshot("initial", file1, ly1)
     assert shape_snapshot(top1) == geometry
+    # A format conflict must leave the previous proxy records intact.
+    key = "kfactory:settings:meta_format"
+    proxy = next(top1.each_inst()).cell
+    saved = [m.name for m in proxy.each_meta_info() if m.name.startswith(PORT_PREFIX)]
+    assert len(saved) == 2
+    ly1.add_meta_info(pya.LayoutMetaInfo(key, "v2", "", True))
+    with patch.object(pya, "MessageBox") as box:
+        mw.menu().action("file_menu.save").trigger()
+        box.warning.assert_called_once()
+        assert "v2" in box.warning.call_args.args[1]
+    assert ly1.meta_info_value(key) == "v2"
+    assert [m.name for m in proxy.each_meta_info() if m.name.startswith(PORT_PREFIX)] == saved
+    ly1.add_meta_info(pya.LayoutMetaInfo(key, "v3", "", True))
     change(v1, top1, length=22., width=.8)
     mw.menu().action("file_menu.save").trigger()
     snapshot("edited", file1, ly1)
@@ -212,6 +226,15 @@ def check_port_persistence(output_dir):
     # Removal from a static cell and helper cleanup remove information too.
     cleanup_cell(static, ly1, rt.definition.process, "ports")
     assert read_ports(static) == []
+    # Report an incomplete external definition through the normal UI error path.
+    static.add_meta_info(pya.LayoutMetaInfo(PORT_PREFIX + "0", {"cross_section": "missing"}, "", True))
+    try:
+        read_ports(static)
+    except ValueError as error:
+        assert static.name in str(error)
+    else:
+        raise AssertionError("Missing cross section accepted")
+    clear_port_metadata(static)
     # Lifecycle: repeated install did not duplicate callbacks; uninstall detaches.
     pwb.uninstall()
     assert len(save_hooks._hooks) == 0
