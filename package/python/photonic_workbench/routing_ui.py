@@ -423,6 +423,7 @@ class RoutingToolbar:
         self.clearance.setToolTip('Minimum edge-to-edge gap to same-core geometry, except at connected ports. Used for new routes, Follow and Shove; existing routes change only when edited.')
         self.toolbar.addWidget(self.clearance)
         self.clearance.valueChanged = self.set_clearance
+        self.toolbar.addSeparator()
         self.follow=pya.QCheckBox('Follow',self.toolbar)
         self.shove=pya.QCheckBox('Shove',self.toolbar)
         app=pya.Application.instance()
