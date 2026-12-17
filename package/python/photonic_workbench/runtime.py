@@ -93,18 +93,21 @@ def current_runtime():
     for runtime in _runtimes.values():
         if runtime.accepts(cv.technology):
             return runtime
-    raise ValueError("No Workbench process registered for Technology: " + cv.technology)
+    choices = " or ".join(rt.definition.technology for rt in _runtimes.values())
+    raise ValueError(f"Unsupported Technology: {cv.technology}. Select {choices}.")
 
 
 def run_command(name):
-    runtime = current_runtime()
-    if runtime is None:
-        raise RuntimeError("No Workbench process installed")
+    try:
+        runtime = current_runtime()
+        context = runtime.active_context() if runtime else None
+        if context is None:
+            raise ValueError("Open a layout with a Workbench PDK.")
+    except ValueError as error:
+        pya.MessageBox.warning("KLayout Photonic Workbench", str(error), pya.MessageBox.Ok)
+        return
     if name == "extract":
         return runtime.extractor.run()
-    context = runtime.active_context()
-    if context is None:
-        raise RuntimeError("No active layout for this process")
     handlers = {"trench": trench.run, "flatten": commands.flatten}
     return handlers[name](context, runtime.definition)
 

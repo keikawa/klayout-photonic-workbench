@@ -49,22 +49,32 @@ def generate_trench_copy(context, trench_width_um, pdk, output_path=None, *, cor
     top = context['top_cell']
     mw = context['main_window']
 
-    work_layout = pya.Layout()
-    work_layout.dbu = layout.dbu
-
-    work_top = work_layout.create_cell(top.name)
-    work_top.copy_tree(top)
-
-    work_top.flatten(True)
-    cleanup_cell(work_top, work_layout, pdk.process, 'helpers')
-    generate_trenches(work_top, work_layout, pdk.process, trench_width_um, corner_radius_um)
-
     src_cv = context['layout_view'].active_cellview()
     out_path = str(output_path) if output_path is not None else build_output_path(src_cv, top)
-
     options = pya.SaveLayoutOptions()
     options.set_format_from_filename(out_path)
-    work_layout.write(out_path, options)
+    title = "Generating Trench"
+    progress = pya.RelativeProgress(title, 100, 1)
+
+    def update(layer, fraction):
+        progress.desc = f"{title} · {layer}"
+        progress.value = 5 + round(90 * fraction)
+
+    try:
+        work_layout = pya.Layout()
+        work_layout.dbu = layout.dbu
+        work_top = work_layout.create_cell(top.name)
+        work_top.copy_tree(top)
+        progress.value = 2
+        work_top.flatten(True)
+        cleanup_cell(work_top, work_layout, pdk.process, 'helpers')
+        generate_trenches(work_top, work_layout, pdk.process, trench_width_um,
+                          corner_radius_um, progress=update)
+        progress.desc = title
+        progress.value = 95
+        work_layout.write(out_path, options)
+    finally:
+        progress._destroy()
 
     mw.message(f'Saved trench layout: {out_path}', 10000)
 
@@ -93,7 +103,14 @@ def run(context, pdk):
     buttons.rejected = dialog.reject
     form.addRow(buttons)
     if dialog.exec_():
-        generate_trench_copy(context, width.value, pdk, corner_radius_um=radius.value)
+        try:
+            generate_trench_copy(context, width.value, pdk, corner_radius_um=radius.value)
+        except RuntimeError as error:
+            # KLayout reports the native progress bar's Cancel action as a RuntimeError.
+            if not str(error).startswith("Operation cancelled in RelativeProgress"):
+                raise
+            context['main_window'].message("Trench generation cancelled", 5000)
+            return
         write_float_config(pdk.setting_key('trench_width_um'), width.value)
         write_float_config(pdk.setting_key('trench_corner_radius_um'), radius.value)
         pya.Application.instance().commit_config()

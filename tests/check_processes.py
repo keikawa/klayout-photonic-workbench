@@ -4,6 +4,7 @@ from dataclasses import asdict, replace
 import re
 import json
 from pathlib import Path
+from unittest.mock import patch
 
 import pya
 
@@ -262,6 +263,14 @@ def register_pcells(layout, process, layers, defaults):
         pass
     else:
         raise AssertionError("Unknown technology used default PDK")
+    with patch.object(pya, "MessageBox") as box:
+        for command in ("trench", "flatten", "extract"):
+            runtimes.run_command(command)
+            box.warning.assert_called_once()
+            message = box.warning.call_args.args[1]
+            assert unknown in message and general.technology in message
+            box.warning.reset_mock()
+    assert cv.technology == unknown
     runtimes.stop()
     return dict(status="passed", relocatable_pdk=True, technology_and_display_relocated=True, technology_dbu=True, local_pcells_without_init=True, remapped_pcells=len(names), fixed_datatypes=True,
                 shared_routing_and_extraction=True, independent_settings=True,

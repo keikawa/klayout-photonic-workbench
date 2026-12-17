@@ -26,7 +26,25 @@ def cleanup_cell(cell, layout, process, kind):
     return cleared
 
 
-def generate_trenches(cell, layout, process, width_um, corner_radius_um=None):
+def _disk_sweeps(radius):
+    """Decompose a centrally symmetric convex disk into half its edge vectors."""
+    if not radius:
+        return []
+    disk = pya.Polygon.ellipse(pya.Box(-radius, -radius, radius, radius), 32)
+    disk.compress(True)  # Remove coincident vertices before sweeping short edges.
+    if not disk.is_convex():
+        # Very small radii can snap to a non-convex contour on the DBU grid.
+        return [disk]
+    points = list(disk.each_point_hull())
+    # Start the first sweep at the first vertex so the sum stays centered.
+    sweeps = [pya.Edge(points[0], points[1])]
+    for i in range(1, len(points) // 2):
+        delta = points[i+1] - points[i]
+        sweeps.append(pya.Edge(0, 0, delta.x, delta.y))
+    return sweeps
+
+
+def generate_trenches(cell, layout, process, width_um, corner_radius_um=None, *, progress=None):
     if corner_radius_um is None:
         corner_radius_um = width_um / 2
     if not math.isfinite(width_um) or width_um <= 0:
@@ -35,7 +53,22 @@ def generate_trenches(cell, layout, process, width_um, corner_radius_um=None):
         raise ValueError("Outer boundary radius must be between zero and the trench width.")
     offset_dbu = max(int(round(width_um / layout.dbu)), 1)
     radius_dbu = int(round(corner_radius_um / layout.dbu))
-    for layer in process.waveguides:
+    sweeps = _disk_sweeps(radius_dbu)
+    layers = [wg for wg in process.waveguides
+              if not cell.shapes(layout.layer(*wg.pair("core"))).is_empty()]
+    steps = 2 + 2 * len(sweeps)
+    for index, layer in enumerate(layers):
+        def report(step):
+            if progress:
+                progress(layer.name, (index + step / steps) / len(layers))
+
+        def grow(region, start):
+            for i, sweep in enumerate(sweeps):
+                report(start + i)
+                region = region.minkowski_sum(sweep).merged()
+            return region
+
+        report(0)
         core = layout.layer(*layer.pair("core"))
         etch = layout.layer(*layer.pair("etch"))
         noetch = layout.layer(*layer.pair("noetch"))
@@ -47,12 +80,13 @@ def generate_trenches(cell, layout, process, width_um, corner_radius_um=None):
         if radius_dbu and not envelope.is_empty():
             envelope = envelope.smoothed(1).rounded_corners(0, radius_dbu, 64)
             # Disk closing removes narrow exterior notches even on sampled curves.
-            disk = pya.Polygon.ellipse(pya.Box(-radius_dbu, -radius_dbu, radius_dbu, radius_dbu), 32)
-            grown = envelope.minkowski_sum(disk).merged()
+            grown = grow(envelope, 1)
             frame = pya.Region(grown.bbox().enlarged(2 * radius_dbu))
-            envelope = (frame - (frame - grown).minkowski_sum(disk)).smoothed(1)
+            envelope = (frame - grow(frame - grown, 1 + len(sweeps))).smoothed(1)
+        report(steps - 1)
         trench_region = envelope - core_region - noetch_region
         if not trench_region.is_empty():
             cell.shapes(etch).insert(trench_region)
         cell.shapes(core).clear()
-        cell.shapes(noetch).clear()
+    for layer in process.waveguides:
+        cell.shapes(layout.layer(*layer.pair("noetch"))).clear()

@@ -2,7 +2,7 @@
 """Trench exterior rounding without changing protected optical boundaries."""
 import math
 import pya
-from photonic_workbench.process_operations import generate_trenches
+from photonic_workbench.process_operations import _disk_sweeps, generate_trenches
 
 
 def _smallest_angle(region):
@@ -21,6 +21,14 @@ def _smallest_angle(region):
 def check_trenches(runtime, output_dir):
     process = runtime.definition.process
     waveguide = process.waveguides[0]
+    # Include sub-grid polygon edges, where consecutive vertices can coincide.
+    for r in (1, 2, 3, 10, 200, 1000):
+        disk = pya.Polygon.ellipse(pya.Box(-r, -r, r, r), 32)
+        grown = pya.Region(pya.Box(0, 0, 20000, 5000))
+        expected = grown.minkowski_sum(disk).merged()
+        for sweep in _disk_sweeps(r):
+            grown = grown.minkowski_sum(sweep).merged()
+        assert (grown ^ expected).is_empty(), r
     examples = [
         [[(0,0),(10,0),(10,2),(0,2)]],
         [[(0,-1),(15,0),(0,1)]],
@@ -87,7 +95,18 @@ def check_trenches(runtime, output_dir):
         else:
             raise AssertionError('Invalid trench settings accepted')
         assert (pya.Region(cell.shapes(core_index)) ^ core).is_empty()
-    generate_trenches(cell, layout, process, 2., 1.)
+    second = process.waveguides[1]
+    cell.shapes(layout.layer(*second.pair("core"))).insert(core)
+    unused = layout.layer(*process.waveguides[2].pair("noetch"))
+    cell.shapes(unused).insert(noetch)
+    updates = []
+    generate_trenches(cell, layout, process, 2., 1.,
+                      progress=lambda label, value: updates.append((label, value)))
+    assert cell.shapes(unused).is_empty()
+    assert not cell.shapes(layout.layer(*second.pair("etch"))).is_empty()
+    assert all(a[1] < b[1] for a, b in zip(updates, updates[1:]))
+    for layer in (waveguide, second):
+        assert sum(label == layer.name for label, _ in updates) > 2
     etched = pya.Region(cell.shapes(etch_index))
     assert (etched & (core | noetch)).is_empty()
     assert (manual-etched).is_empty()
